@@ -169,13 +169,14 @@ func (sc StratifiedCompute) DetermineValidLocationsQuickly(iomanager cc.IOManage
 		return computeResult, errors.New("could not put valid stratified locations for this payload")
 	}
 	validlocationsroot := outputDataSource.Paths["default"]
-	allStormsAllLocations := make([]LocationInfo, len(sc.GridFile.Events))
 	validLocationMap := make(map[string]utils.CoordinateList, 0)
 	//generate of candidate storm centers.
 	candidateStormCenters, err := sc.generateStormCenters()
 	if err != nil {
 		return computeResult, err
 	}
+	candidateCount := len(candidateStormCenters.Coordinates)
+	allStormsAllLocations := make([]LocationInfo, len(sc.GridFile.Events)*candidateCount)
 	trp, err := regionFeature(sc.TranspositionPolygon.LayerByIndex(0))
 	if err != nil {
 		return computeResult, err
@@ -224,7 +225,7 @@ func (sc StratifiedCompute) DetermineValidLocationsQuickly(iomanager cc.IOManage
 			//fmt.Print(string(stormcenterbytes))
 			//fmt.Println(time.Now())
 			//loop through each point in the candidate storm centers
-			for _, candidate := range candidateStormCenters.Coordinates {
+			for candidateIndex, candidate := range candidateStormCenters.Coordinates {
 				//fmt.Println(i)
 				locationInfo := LocationInfo{
 					StormName:  storm.Name,
@@ -262,7 +263,7 @@ func (sc StratifiedCompute) DetermineValidLocationsQuickly(iomanager cc.IOManage
 
 				}(offset)
 
-				allStormsAllLocations[num] = locationInfo
+				allStormsAllLocations[num*candidateCount+candidateIndex] = locationInfo
 				//next cell center
 			} //next transposition location
 			fmt.Printf("found %v valid placements for storm %v\n", len(validLocations.Coordinates), storm.Name)
