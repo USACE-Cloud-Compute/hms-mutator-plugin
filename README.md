@@ -60,6 +60,42 @@ to run the other methods.
 
 See the [baseline notes](testdata/README.md) for the input layout and sampling assumptions.
 
+## Run the spatial examples
+
+Build the image as above. From the repository root in Bash, run the five
+payloads against the same [synthetic polygons](examples/inputs/spatial/).
+
+```bash
+cd examples
+mkdir -p output
+for id in single_stochastic_transposition stratified_locations valid_stratified_locations \
+          normal_density_locations storm_typed_normal_density_locations
+do
+  docker run --rm --network=none --user "$(id -u):$(id -g)" \
+    --env-file .env-mnt -e CC_PAYLOAD_ID="$id" -v "${PWD}:/model" hms-mutator-plugin:local || exit 1
+done
+cd ..
+```
+
+| Payload | What to inspect under `examples/output/` |
+| --- | --- |
+| [single_stochastic_transposition](examples/single_stochastic_transposition/payload) | `selected.met` has center (-476.149763, 97.720819) and a -60 minute shift. `selected.grid` points to `data/Storm.dss`. |
+| [stratified_locations](examples/stratified_locations/payload) | `centers.csv` has nine candidate centers. |
+| [valid_stratified_locations](examples/valid_stratified_locations/payload) | `valid/ST1_demo.csv` retains four placements. |
+| [normal_density_locations](examples/normal_density_locations/payload) | `density/all_normal_scramble.csv` contains four points after clipping. |
+| [storm_typed_normal_density_locations](examples/storm_typed_normal_density_locations/payload) | `density/ST1.csv` contains the same points for the single storm type. |
+
+The transposition payload first runs basin selection to set a reproducible
+control time. The DSS fixture is a copy marker. The plugin copies the bytes
+without decoding them. These files are only for testing the mutator.
+
+GDAL reads the first vector layer. Use one feature per input, a simple polygon
+for the watershed, and the same projected coordinates as the storm centers.
+The fixtures use GDAL's GeoJSON CRS extension for EPSG 5070 in metres.
+The plugin performs no reprojection. Standard longitude and latitude coordinates
+would give different distances. A raster dataset such as a GeoTIFF is a separate
+input type and is unnecessary for these five paths.
+
 ## Payload and stores
 
 The pinned Go SDK (`7fa12ab571fd`) reads `CC_STORE_TYPE=FS` and loads
@@ -123,7 +159,7 @@ lookups also search their parent. Keep data source names and case intact.
   See the [sampling notes](actions/full_simulation_sst.md).
 
 All four location actions require `HMS Model` (.grid with storm centers),
-`TranspositionRegion` and `WatershedBoundary` GeoPackages, numeric `spacing`
+`TranspositionRegion` and `WatershedBoundary` in GeoJSON or GeoPackage format, numeric `spacing`
 and `acceptance_threshold`. See [location generation](actions/stratifiedlocations.md).
 
 ## Build and verify
@@ -133,12 +169,12 @@ and shared libraries. [Dockerfile.dev](Dockerfile.dev) supplies these for the
 dev container. The release workflow builds `Dockerfile`, kept identical to
 `Dockerfile.prod`. Both run `/app/hms-mutator` on Ubuntu 24.04.
 The default UID/GID is 65532. Grant write access to output mounts, `/data`
-and `/app/data` for model jobs. Size memory and disk for the grid catalog,
+and `/app/data` for model jobs. Spatial actions also need a writable temporary directory. Size memory and disk for the grid catalog,
 DSS files and generated coordinates. Production resource use is unmeasured.
 
 ```bash
 make build
-go test -mod=readonly -count=1 -shuffle=on -run '^(TestBasinExample|TestSimulation.*)$' . ./utils ./actions
+go test -mod=readonly -count=1 -shuffle=on -run '^(TestBasinExample|TestSimulation.*|TestSpatialExamples)$' . ./utils ./actions
 HMS_TEST_IMAGE=hms-mutator-plugin:local go test -count=1 examples_test.go
 ```
 

@@ -1,0 +1,10 @@
+Grid Manager: Example
+End:
+
+Grid: ST1_demo
+     Grid Type: Precipitation
+     Storm Center X: 0
+     Storm Center Y: 0
+       DSS File Name: source.dss
+       DSS Pathname: /SHG/DEMO/PRECIP/01Jan2021:0000/1HOUR/TEST/
+End:

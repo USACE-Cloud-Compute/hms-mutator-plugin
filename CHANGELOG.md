@@ -4,6 +4,9 @@
 
 ### Added
 
+- Cover all five spatial actions with synthetic GeoJSON, fixed seeds and matching GeoPackage checks in the builder.
+- Read a single region feature with an arbitrary ID when feature 1 is absent. Keep feature 1 as the preferred lookup for existing catalogs.
+
 - Exercise full simulation with best-estimate, bootstrap and jackknife catalogs. Compare repeat runs with six-event CSV baselines and check missing inputs and invalid configuration.
 
 - Document seven HMS actions and add an offline basin and control file regression for native and image runs.
@@ -18,6 +21,8 @@
 - Exit nonzero on reported initialization and action failures, including failed location and simulation CSV writes.
 
 ### Fixed
+
+- Isolate polygon files by invocation, check for empty layers, and release owned GDAL geometries and data sources after use.
 
 - Run Linux simulation image tests as the host user so they can compare owner-only CSV outputs.
 

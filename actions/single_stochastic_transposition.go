@@ -47,6 +47,7 @@ func (sst SingleStochasticTransposition) Compute(bootstrapCatalog bool, bootstra
 		sst.pm.Logger.Error(err.Error())
 		return StochasticTranspositionResult{}, err
 	}
+	defer sim.Close()
 	//compute simulation for given seed set
 	m, ge, te, err = sim.Compute(sst.seedSet.EventSeed, sst.seedSet.RealizationSeed, bootstrapCatalog, bootstrapCatalogLength)
 	if err != nil {

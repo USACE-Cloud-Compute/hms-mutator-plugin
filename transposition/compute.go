@@ -28,6 +28,10 @@ func InitTranspositionSimulation(trgpkgRI []byte, wbgpkgRI []byte, metFile hms.M
 	return s, nil
 
 }
+
+// Close releases the polygon data sources.
+func (s *TranspositionSimulation) Close() { s.transpositionModel.Close() }
+
 func (s *TranspositionSimulation) Compute(eventSeed int64, realizationSeed int64, bootstrapCatalog bool, bootstrapCatalogLength int) (hms.Met, hms.PrecipGridEvent, hms.TempGridEvent, error) {
 	nvrng := rand.New(rand.NewSource(eventSeed))
 	stormSeed := nvrng.Int63()

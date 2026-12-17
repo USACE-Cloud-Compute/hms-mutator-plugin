@@ -3,11 +3,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/csv"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -48,6 +51,69 @@ func TestSimulationExample(t *testing.T) {
 			}
 			runExample(t, binary, id, map[string]string{method + ".csv": "testdata/golden/" + method + ".csv"}, failures)
 		})
+	}
+}
+
+func TestSpatialExamples(t *testing.T) {
+	binary := exampleBinary(t)
+	const golden = "testdata/golden/spatial/"
+	for _, tc := range []struct {
+		id      string
+		outputs map[string]string
+	}{
+		{"single_stochastic_transposition", map[string]string{
+			"selected.basin":   "examples/inputs/basins/0.basin",
+			"selected.control": "testdata/golden/selected.control",
+			"Storm.dss":        "examples/inputs/spatial/source.dss",
+			"selected.grid":    golden + "selected.grid",
+			"selected.met":     golden + "selected.met",
+		}},
+		{"stratified_locations", map[string]string{"centers.csv": golden + "centers.csv"}},
+		{"valid_stratified_locations", map[string]string{"valid/ST1_demo.csv": golden + "valid.csv"}},
+		{"normal_density_locations", map[string]string{"density/all_normal_scramble.csv": golden + "density.csv"}},
+		{"storm_typed_normal_density_locations", map[string]string{"density/ST1.csv": golden + "density.csv"}},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			var extra []exampleCase
+			if tc.id == "stratified_locations" {
+				extra = []exampleCase{
+					{"missing-region", "TranspositionRegion"},
+					{"point-region", "could not initialize stratified locations for this payload"},
+					{"empty-watershed", "could not initialize stratified locations for this payload"},
+					{"invalid-grid", "parse HMS grid"},
+				}
+			}
+			if os.Getenv("HMS_TEST_GPKG") == "1" {
+				extra = append(extra, exampleCase{"geopackage", ""})
+			}
+			runExample(t, binary, tc.id, tc.outputs, extra)
+		})
+	}
+}
+
+// Density points use trigonometry and inverse CDFs. Preserve row order and
+// reject non-finite values even when both results would otherwise compare equal.
+func checkDensity(t *testing.T, got, want []byte) {
+	t.Helper()
+	parse := func(data []byte) [][]string {
+		rows, err := csv.NewReader(bytes.NewReader(data)).ReadAll()
+		if err != nil || len(rows) < 2 || len(rows[0]) != 2 || rows[0][0] != "x" || rows[0][1] != "y" {
+			t.Fatalf("invalid coordinate CSV: %q", data)
+		}
+		return rows[1:]
+	}
+	actual, expected := parse(got), parse(want)
+	if len(actual) != len(expected) {
+		t.Fatalf("got %d points, want %d", len(actual), len(expected))
+	}
+	for i, row := range expected {
+		for j, value := range row {
+			x, e := strconv.ParseFloat(actual[i][j], 64)
+			y, w := strconv.ParseFloat(value, 64)
+			if e != nil || w != nil || !(math.Abs(x-y) <= 1e-8) {
+				t.Errorf("point %d column %d: got %q, want %s", i, j, actual[i][j], value)
+			}
+		}
 	}
 }
 
@@ -102,6 +168,31 @@ func runExample(t *testing.T, binary, id string, expected map[string]string, ext
 				data = bytes.ReplaceAll(data, []byte("/model"), []byte(filepath.ToSlash(root)))
 			}
 			switch tc.name {
+			case "missing-region":
+				if err := os.Remove(filepath.Join(root, "inputs", "spatial", "region.geojson")); err != nil {
+					t.Fatal(err)
+				}
+			case "point-region":
+				point := []byte(`{"type":"Feature","geometry":{"type":"Point","coordinates":[0,0]},"properties":{}}`)
+				if err := os.WriteFile(filepath.Join(root, "inputs", "spatial", "region.geojson"), point, 0644); err != nil {
+					t.Fatal(err)
+				}
+			case "empty-watershed":
+				if err := os.WriteFile(filepath.Join(root, "inputs", "spatial", "watershed.geojson"), []byte(`{"type":"FeatureCollection","features":[]}`), 0644); err != nil {
+					t.Fatal(err)
+				}
+			case "invalid-grid":
+				if err := os.WriteFile(filepath.Join(root, "inputs", "spatial", "sample.grid"), []byte("End:"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			case "geopackage":
+				for _, name := range []string{"region", "watershed"} {
+					base := filepath.Join(root, "inputs", "spatial", name)
+					if logs, err := exec.Command("ogr2ogr", "-f", "GPKG", base+".gpkg", base+".geojson", "-unsetFid").CombinedOutput(); err != nil {
+						t.Fatalf("convert polygon: %v %s", err, logs)
+					}
+				}
+				data = bytes.ReplaceAll(data, []byte(".geojson"), []byte(".gpkg"))
 			case "missing-input":
 				if err := os.Remove(filepath.Join(root, "inputs", "event.json")); err != nil {
 					t.Fatal(err)
@@ -158,8 +249,18 @@ func runExample(t *testing.T, binary, id string, expected map[string]string, ext
 			if err != nil || bytes.Contains(logs, []byte("complete 100 percent")) != (level == "INFO") {
 				t.Fatalf("run failed: %v\n%s", err, logs)
 			}
+			if id == "valid_stratified_locations" {
+				summary := readExample(t, filepath.Join(output, "valid", "AllStormsAllLocations.csv"))
+				if !bytes.Contains(summary, []byte("ST1_demo,")) {
+					t.Error("missing storm in placement summary")
+				}
+			}
 			for name, want := range expected {
 				got := readExample(t, filepath.Join(root, "output", name))
+				if want == "testdata/golden/spatial/density.csv" {
+					checkDensity(t, got, readExample(t, want))
+					continue
+				}
 				if !bytes.Equal(got, readExample(t, want)) {
 					t.Errorf("%s differs from %s: %q", name, want, got)
 				}

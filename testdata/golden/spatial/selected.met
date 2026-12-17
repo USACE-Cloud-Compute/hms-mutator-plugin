@@ -1,0 +1,11 @@
+Meteorology: Example
+End:
+
+
+Precip Method Parameters: Gridded Precipitation
+     Precip Grid Name: ST1_demo
+     Storm Center X-coordinate: -476.149763
+     Storm Center Y-coordinate: 97.720819
+     Time Shift Method: SPECIFIED
+     Time Shift: -60
+End:

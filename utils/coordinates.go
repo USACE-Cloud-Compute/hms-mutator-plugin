@@ -252,7 +252,9 @@ func ClipDensityList(list CoordinateList, transpositionDomain gdal.Feature) Coor
 		if err != nil {
 			return CoordinateList{Coordinates: output}
 		}
-		if transpositionDomain.Geometry().Contains(location) {
+		inside := transpositionDomain.Geometry().Contains(location)
+		location.Destroy()
+		if inside {
 			output = append(output, c)
 		}
 	}
