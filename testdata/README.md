@@ -68,7 +68,11 @@ No terrain rasters, DSS libraries or external model files are required.
 Run these from the repository root in the development environment with GDAL,
 then run the production-image check on a host with Docker. The optional
 `HMS_TEST_GPKG=1` step uses `ogr2ogr` to convert the two temporary inputs
-and assign new feature IDs. Both formats must satisfy the same comparisons.
+and assign new feature IDs. The test omits each converted input's driver
+attribute to exercise the GPKG default. For stratified locations and single
+transposition it also converts each input independently. Mixed and uniform
+formats must satisfy the same comparisons. The unknown-driver case must fail
+even though the supplied watershed is valid GeoJSON.
 
 ```bash
 HMS_TEST_GPKG=1 go test -mod=readonly -count=1 -v -run '^TestSpatialExamples$' .

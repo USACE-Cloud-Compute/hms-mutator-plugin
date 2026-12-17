@@ -1,7 +1,6 @@
 package utils
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,19 +13,18 @@ type PolygonSources struct {
 	TranspositionPolygon gdal.DataSource
 	StudyAreaPolygon     gdal.DataSource
 	dir                  string
-	regionIsGeoJSON      bool
 }
 
 // OpenPolygons loads the two vector inputs without transforming coordinates.
-func OpenPolygons(region, watershed []byte) (*PolygonSources, error) {
+func OpenPolygons(region, watershed []byte, drivers PolygonDrivers) (*PolygonSources, error) {
 	dir, err := os.MkdirTemp("", "hms-polygons-")
 	if err != nil {
 		return nil, err
 	}
-	p := &PolygonSources{dir: dir, regionIsGeoJSON: isGeoJSON(region)}
-	p.TranspositionPolygon, err = p.open("TranspositionRegion", region)
+	p := &PolygonSources{dir: dir}
+	p.TranspositionPolygon, err = p.open("TranspositionRegion", drivers.Transposition, region)
 	if err == nil {
-		p.StudyAreaPolygon, err = p.open("WatershedBoundary", watershed)
+		p.StudyAreaPolygon, err = p.open("WatershedBoundary", drivers.Watershed, watershed)
 	}
 	if err != nil {
 		p.Close()
@@ -35,23 +33,26 @@ func OpenPolygons(region, watershed []byte) (*PolygonSources, error) {
 	return p, nil
 }
 
-// RegionIsGeoJSON distinguishes the portable example path from legacy GeoPackage jobs.
-func (p *PolygonSources) RegionIsGeoJSON() bool { return p.regionIsGeoJSON }
-
-func isGeoJSON(data []byte) bool { return bytes.HasPrefix(bytes.TrimSpace(data), []byte("{")) }
-
-func (p *PolygonSources) open(name string, data []byte) (gdal.DataSource, error) {
-	suffix := ".gpkg"
-	if isGeoJSON(data) {
-		suffix = ".geojson"
+func (p *PolygonSources) open(name, driverName string, data []byte) (gdal.DataSource, error) {
+	driver := gdal.OGRDriverByName(driverName)
+	if driver == (gdal.OGRDriver{}) {
+		return gdal.DataSource{}, fmt.Errorf("unavailable OGR driver for %s", name)
 	}
-	path := filepath.Join(p.dir, name+suffix)
+	// Some drivers require a conventional filename extension even when explicitly selected.
+	info, err := gdal.GetDriverByName(driver.Name())
+	if err != nil {
+		return gdal.DataSource{}, fmt.Errorf("cannot get driver metadata for %s", name)
+	}
+	path := filepath.Join(p.dir, name)
+	if ext := info.MetadataItem("DMD_EXTENSION", ""); ext != "" {
+		path += "." + ext
+	}
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		return gdal.DataSource{}, err
 	}
-	ds := gdal.OpenDataSource(path, 0)
-	if ds == (gdal.DataSource{}) {
-		return ds, fmt.Errorf("cannot open %s", name)
+	ds, ok := driver.Open(path, 0)
+	if !ok {
+		return gdal.DataSource{}, fmt.Errorf("cannot open %s with %s", name, driver.Name())
 	}
 	if ds.LayerCount() > 0 {
 		layer := ds.LayerByIndex(0)

@@ -4,6 +4,8 @@
 
 ### Added
 
+- Select OGR drivers independently with `transposition_domain_driver` and `watershed_domain_driver`. Both default to `GPKG`. GeoJSON inputs now require explicit driver selection.
+
 - Cover all five spatial actions with synthetic GeoJSON, fixed seeds and matching GeoPackage checks in the builder.
 - Read a single region feature with an arbitrary ID when feature 1 is absent. Keep feature 1 as the preferred lookup for existing catalogs.
 

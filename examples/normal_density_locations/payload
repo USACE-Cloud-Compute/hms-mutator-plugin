@@ -13,6 +13,8 @@
       "name": "normal_density_locations",
       "type": "normal_density_locations",
       "attributes": {
+        "transposition_domain_driver": "GeoJSON",
+        "watershed_domain_driver": "GeoJSON",
         "spacing": 1000,
         "acceptance_threshold": 0,
         "radius": 800,

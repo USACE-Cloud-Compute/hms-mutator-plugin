@@ -32,6 +32,8 @@
       "name": "single_stochastic_transposition",
       "type": "single_stochastic_transposition",
       "attributes": {
+        "transposition_domain_driver": "GeoJSON",
+        "watershed_domain_driver": "GeoJSON",
         "bootstrap_catalog": "false",
         "bootstrap_catalog_length": 1,
         "normalize": "false",

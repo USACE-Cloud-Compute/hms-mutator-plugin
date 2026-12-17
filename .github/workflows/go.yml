@@ -26,7 +26,7 @@ jobs:
       - name: Test with native libraries in the builder
         run: |
           docker build --target builder -t hms-builder .
-          docker run --rm --network=none -e HMS_TEST_GPKG=1 hms-builder go test -mod=readonly -count=1 -shuffle=on -run '^(TestBasinExample|TestSimulation.*|TestSpatialExamples)$' . ./utils ./actions
+          docker run --rm --network=none -e HMS_TEST_GPKG=1 hms-builder go test -mod=readonly -count=1 -shuffle=on -run '^(TestBasinExample|TestSimulation.*|TestSpatialExamples|TestSpatialDrivers)$' . ./utils ./actions
       - name: Test the release image offline
         run: |
           docker build -t hms-mutator-plugin:ci .

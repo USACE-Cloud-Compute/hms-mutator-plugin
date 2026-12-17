@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/csv"
+	"encoding/json"
 	"fmt"
 	"math"
 	"os"
@@ -78,6 +79,7 @@ func TestSpatialExamples(t *testing.T) {
 			if tc.id == "stratified_locations" {
 				extra = []exampleCase{
 					{"missing-region", "TranspositionRegion"},
+					{"unknown-driver", "could not initialize stratified locations for this payload"},
 					{"point-region", "could not initialize stratified locations for this payload"},
 					{"empty-watershed", "could not initialize stratified locations for this payload"},
 					{"invalid-grid", "parse HMS grid"},
@@ -85,10 +87,49 @@ func TestSpatialExamples(t *testing.T) {
 			}
 			if os.Getenv("HMS_TEST_GPKG") == "1" {
 				extra = append(extra, exampleCase{"geopackage", ""})
+				if tc.id == "stratified_locations" || tc.id == "single_stochastic_transposition" {
+					extra = append(extra, exampleCase{"region-gpkg", ""}, exampleCase{"watershed-gpkg", ""})
+				}
 			}
 			runExample(t, binary, tc.id, tc.outputs, extra)
 		})
 	}
+}
+
+// Convert only the inputs under test and omit their driver attributes to exercise
+// the SDK defaults, including payloads that mix a GeoPackage with GeoJSON.
+func convertSpatialInputs(t *testing.T, root string, data []byte, scenario string) []byte {
+	t.Helper()
+	var payload map[string]any
+	if err := json.Unmarshal(data, &payload); err != nil {
+		t.Fatal(err)
+	}
+	actions := payload["actions"].([]any)
+	attrs := actions[len(actions)-1].(map[string]any)["attributes"].(map[string]any)
+
+	for _, input := range []struct{ name, key string }{
+		{"region", "transposition_domain_driver"}, {"watershed", "watershed_domain_driver"},
+	} {
+		if scenario != "geopackage" && scenario != input.name+"-gpkg" {
+			continue
+		}
+		base := filepath.Join(root, "inputs", "spatial", input.name)
+		if logs, err := exec.Command("ogr2ogr", "-f", "GPKG", base+".gpkg", base+".geojson", "-unsetFid").CombinedOutput(); err != nil {
+			t.Fatalf("convert polygon: %v %s", err, logs)
+		}
+		delete(attrs, input.key)
+		for _, raw := range payload["inputs"].([]any) {
+			paths := raw.(map[string]any)["paths"].(map[string]any)
+			if paths["default"] == "inputs/spatial/"+input.name+".geojson" {
+				paths["default"] = "inputs/spatial/" + input.name + ".gpkg"
+			}
+		}
+	}
+	data, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }
 
 // Density points use trigonometry and inverse CDFs. Preserve row order and
@@ -185,14 +226,10 @@ func runExample(t *testing.T, binary, id string, expected map[string]string, ext
 				if err := os.WriteFile(filepath.Join(root, "inputs", "spatial", "sample.grid"), []byte("End:"), 0644); err != nil {
 					t.Fatal(err)
 				}
-			case "geopackage":
-				for _, name := range []string{"region", "watershed"} {
-					base := filepath.Join(root, "inputs", "spatial", name)
-					if logs, err := exec.Command("ogr2ogr", "-f", "GPKG", base+".gpkg", base+".geojson", "-unsetFid").CombinedOutput(); err != nil {
-						t.Fatalf("convert polygon: %v %s", err, logs)
-					}
-				}
-				data = bytes.ReplaceAll(data, []byte(".geojson"), []byte(".gpkg"))
+			case "unknown-driver":
+				data = bytes.Replace(data, []byte(`"watershed_domain_driver": "GeoJSON"`), []byte(`"watershed_domain_driver": "unknown"`), 1)
+			case "geopackage", "region-gpkg", "watershed-gpkg":
+				data = convertSpatialInputs(t, root, data, tc.name)
 			case "missing-input":
 				if err := os.Remove(filepath.Join(root, "inputs", "event.json")); err != nil {
 					t.Fatal(err)

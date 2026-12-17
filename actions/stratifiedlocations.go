@@ -43,7 +43,7 @@ const COORDFILE = "locations.csv"
 
 func InitStratifiedCompute(a cc.Action, gridfile hms.GridFile, polygonBytes []byte, watershedbytes []byte) (StratifiedCompute, error) {
 
-	sources, err := utils.OpenPolygons(polygonBytes, watershedbytes)
+	sources, err := utils.OpenPolygons(polygonBytes, watershedbytes, utils.PolygonDriversFromAttributes(a.Attributes))
 	if err != nil {
 		return StratifiedCompute{}, err
 	}
@@ -57,7 +57,7 @@ func (sc StratifiedCompute) Compute() (StratifiedComputeResult, error) {
 		return StratifiedComputeResult{}, err
 	}
 	// Keep the extra local copy for existing GeoPackage jobs.
-	if !sc.RegionIsGeoJSON() {
+	if sc.TranspositionPolygon.Driver().Name() == "GPKG" {
 		centers.Write(LOCALDIR, COORDFILE)
 	}
 	//generate grid files?

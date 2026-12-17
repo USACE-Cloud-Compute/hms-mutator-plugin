@@ -111,7 +111,7 @@ func run(log *slog.Logger) error {
 				return errors.New("parse HMS met")
 			}
 
-			sst := actions.InitSingleStochasticTransposition(pm, gridFile, metFile, seedSet, transpositionDomainBytes, watershedDomainBytes)
+			sst := actions.InitSingleStochasticTransposition(pm, gridFile, metFile, seedSet, transpositionDomainBytes, watershedDomainBytes, a.Attributes)
 			bootstrapCatalogString := a.Attributes.GetStringOrDefault("bootstrap_catalog", "false")
 			bootstrapCatalog, err := strconv.ParseBool(bootstrapCatalogString)
 			if err != nil {

@@ -89,6 +89,20 @@ The transposition payload first runs basin selection to set a reproducible
 control time. The DSS fixture is a copy marker. The plugin copies the bytes
 without decoding them. These files are only for testing the mutator.
 
+Set these optional string attributes on the spatial action. Each defaults
+independently through the Go SDK, so existing GeoPackage payloads can omit both.
+
+| Action attribute | Input | Default |
+| --- | --- | --- |
+| `transposition_domain_driver` | `TranspositionRegion` | `GPKG` |
+| `watershed_domain_driver` | `WatershedBoundary` | `GPKG` |
+
+The examples set both to `GeoJSON`. For a GeoJSON region and a GeoPackage
+watershed, set only `transposition_domain_driver` to `GeoJSON`. Use OGR driver
+names available in the image (`ogrinfo --formats`). Each input supplies one
+file, so formats requiring companion files are outside this input contract.
+An unavailable driver or unreadable file fails the action.
+
 GDAL reads the first vector layer. Use one feature per input, a simple polygon
 for the watershed, and the same projected coordinates as the storm centers.
 The fixtures use GDAL's GeoJSON CRS extension for EPSG 5070 in metres.
@@ -159,7 +173,7 @@ lookups also search their parent. Keep data source names and case intact.
   See the [sampling notes](actions/full_simulation_sst.md).
 
 All four location actions require `HMS Model` (.grid with storm centers),
-`TranspositionRegion` and `WatershedBoundary` in GeoJSON or GeoPackage format, numeric `spacing`
+`TranspositionRegion` and `WatershedBoundary` as vector inputs, numeric `spacing`
 and `acceptance_threshold`. See [location generation](actions/stratifiedlocations.md).
 
 ## Build and verify
@@ -174,7 +188,7 @@ DSS files and generated coordinates. Production resource use is unmeasured.
 
 ```bash
 make build
-go test -mod=readonly -count=1 -shuffle=on -run '^(TestBasinExample|TestSimulation.*|TestSpatialExamples)$' . ./utils ./actions
+go test -mod=readonly -count=1 -shuffle=on -run '^(TestBasinExample|TestSimulation.*|TestSpatialExamples|TestSpatialDrivers)$' . ./utils ./actions
 HMS_TEST_IMAGE=hms-mutator-plugin:local go test -count=1 examples_test.go
 ```
 

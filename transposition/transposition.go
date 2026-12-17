@@ -24,7 +24,11 @@ type ModelResult struct {
 }
 
 func InitModel(transpositionRegion []byte, watershedBoundary []byte) (Model, error) {
-	sources, err := utils.OpenPolygons(transpositionRegion, watershedBoundary)
+	return initModel(transpositionRegion, watershedBoundary, utils.PolygonDriversFromAttributes(nil))
+}
+
+func initModel(transpositionRegion, watershedBoundary []byte, drivers utils.PolygonDrivers) (Model, error) {
+	sources, err := utils.OpenPolygons(transpositionRegion, watershedBoundary, drivers)
 	if err != nil {
 		return Model{}, err
 	}
