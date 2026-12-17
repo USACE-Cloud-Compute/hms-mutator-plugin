@@ -186,15 +186,27 @@ The default UID/GID is 65532. Grant write access to output mounts, `/data`
 and `/app/data` for model jobs. Spatial actions also need a writable temporary directory. Size memory and disk for the grid catalog,
 DSS files and generated coordinates. Production resource use is unmeasured.
 
+Run the HMS file tests with Go alone, without GDAL or private model data.
+
 ```bash
-make build
-go test -mod=readonly -count=1 -shuffle=on -run '^(TestBasinExample|TestSimulation.*|TestSpatialExamples|TestSpatialDrivers)$' . ./utils ./actions
-HMS_TEST_IMAGE=hms-mutator-plugin:local go test -count=1 examples_test.go
+go test -mod=readonly -count=1 -shuffle=on ./hms
+```
+
+Run the full suite and vet in the Linux builder. The builder includes GDAL and
+ogr2ogr for GeoPackage and mixed-driver tests. Run the production image checks
+from the host with Go and Docker.
+
+```bash
+docker build --target builder -t hms-builder .
+docker run --rm --network=none -e HMS_TEST_GPKG=1 hms-builder go test -mod=readonly -count=1 -shuffle=on ./...
+docker run --rm --network=none hms-builder go vet ./...
+docker build -f Dockerfile.prod -t hms-mutator-plugin:ci .
+HMS_TEST_IMAGE=hms-mutator-plugin:ci go test -mod=readonly -count=1 -shuffle=on examples_test.go
 ```
 
 The image test only needs Go and Docker on the host. Both variants run isolated
 copies twice, check log filtering and exercise missing seeds and malformed JSON.
 `CC_LOGGING_LEVEL` defaults to INFO. The entry point logs JSON and exits with
 status 1 on reported action or initialization errors. Legacy routines can
-emit additional diagnostics. See [contributing](CONTRIBUTING.md) before running
-legacy model tests, and [standards](standards.md) for outstanding checks.
+emit additional diagnostics. See [contributing](CONTRIBUTING.md) for manual
+model preparation and [standards](standards.md) for outstanding checks.

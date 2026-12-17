@@ -1,130 +1,55 @@
 package transposition
 
 import (
-	"fmt"
-	"io/ioutil"
-	"math/rand"
+	"bytes"
+	"os"
 	"testing"
+	"time"
 
 	"github.com/usace-cloud-compute/hms-mutator/hms"
+	"github.com/usace-cloud-compute/hms-mutator/utils"
 )
 
-func TestInitTransposition(t *testing.T) {
-	path := "/workspaces/hms-mutator/exampledata/muncie_simple_transpostion_region.gpkg"
-	bytes, err := ioutil.ReadFile(path)
-	if err != nil {
-		t.Fail()
-	}
-	tr, err := InitModel(bytes, bytes)
-	if err != nil {
-		fmt.Println(err)
-		t.Fail()
-	}
-	fmt.Printf("X Dist: %v \nY Dist: %v", tr.xDist, tr.yDist)
-}
-func TestSampleLocations(t *testing.T) {
-	path := "/workspaces/hms-mutator/exampledata/muncie_simple_transpostion_region.gpkg"
-	tbytes, err := ioutil.ReadFile(path)
-	if err != nil {
-		t.Fail()
-	}
-	wpath := "/workspaces/hms-mutator/exampledata/watershedBoundary_2.gpkg"
-	wbytes, err := ioutil.ReadFile(wpath)
-	if err != nil {
-		t.Fail()
-	}
-	tr, err := InitModel(tbytes, wbytes)
-	if err != nil {
-		fmt.Println(err)
-		t.Fail()
-	}
-	gpath := "/workspaces/hms-mutator/exampledata/IC_Transpose-v2.grid"
-	gbytes, err := ioutil.ReadFile(gpath)
-	if err != nil {
-		t.Fail()
-	}
-	gf, _ := hms.ReadGrid(gbytes)
-	fmt.Printf("id,name,x,y\n")
-	rng := rand.New(rand.NewSource(1234))
-	for i := 0; i < 1; i++ {
-		ge, _, _ := gf.SelectEvent(rng.Int63())
-		x, y, _ := tr.Transpose(rng.Int63(), ge)
-		fmt.Printf("%v,%v,%v,%v\n", i, ge.Name, x, y)
-	}
-}
 func TestSimulationCompute(t *testing.T) {
-	path := "/workspaces/hms-mutator/exampledata/TranspositionDomain.gpkg"
-	tbytes, err := ioutil.ReadFile(path)
-	if err != nil {
-		t.Fail()
-	}
-	wpath := "/workspaces/hms-mutator/exampledata/WatershedBoundary.gpkg"
-	wbytes, err := ioutil.ReadFile(wpath)
-	if err != nil {
-		t.Fail()
-	}
-	mpath := "/workspaces/hms-mutator/exampledata/POR.met"
-	mbytes, err := ioutil.ReadFile(mpath)
-	if err != nil {
-		t.Fail()
-	}
-	/*
-		cpath := "/workspaces/hms-mutator/exampledata/Dec_2013.control"
-		cbytes, err := ioutil.ReadFile(cpath)
+	read := func(path string) []byte {
+		t.Helper()
+		data, err := os.ReadFile(path)
 		if err != nil {
-			t.Fail()
+			t.Fatal(err)
 		}
-	*/
-	gpath := "/workspaces/hms-mutator/exampledata/HMS.grid"
-	gbytes, err := ioutil.ReadFile(gpath)
-	if err != nil {
-		t.Fail()
+		return data
 	}
-
-	gridFile, err := hms.ReadGrid(gbytes)
-	metFile, err := hms.ReadMet(mbytes)
-	//controlFile, err := hms.ReadControl(cbytes)
-
-	//initialize simulation
-	sim, err := InitTranspositionSimulation(tbytes, wbytes, metFile, gridFile)
+	const inputs = "../examples/inputs/spatial/"
+	grid, err := hms.ReadGrid(read(inputs + "sample.grid"))
 	if err != nil {
-		fmt.Println(err)
-		t.Fail()
-	} else {
-		//compute simulation for given seed set
-		m, ge, _, err := sim.Compute(1234, 4321, true, len(gridFile.Events))
-		if err != nil {
-			fmt.Println(err)
-			t.Fail()
-		}
-		fmt.Printf("%v\n", ge.Name)
-		bytes, err := m.WriteBytes()
-		if err != nil {
-			fmt.Println(err)
-			t.Fail()
-		}
-		fmt.Println(string(bytes))
+		t.Fatal(err)
 	}
-
+	met, err := hms.ReadMet(read(inputs + "sample.met"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	drivers := utils.PolygonDrivers{Transposition: "GeoJSON", Watershed: "GeoJSON"}
+	sim, err := InitTranspositionSimulationWithDrivers(read(inputs+"region.geojson"), read(inputs+"watershed.geojson"), met, grid, drivers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sim.Close()
+	m, event, _, err := sim.Compute(42, 1, true, len(grid.Events))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if event.Name != "ST1_demo" {
+		t.Fatalf("unexpected event %q", event.Name)
+	}
+	start := time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)
+	if err := m.UpdatePrecipTimeShift(false, start.Add(time.Hour), start, 0); err != nil {
+		t.Fatal(err)
+	}
+	got, err := m.WriteBytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, read("../testdata/golden/spatial/selected.met")) {
+		t.Fatalf("unexpected transposed model %q", got)
+	}
 }
-
-/*
-func Test_EventConfiguration(t *testing.T) {
-	epath := "/workspaces/hms-mutator/exampledata/eventconfiguration2.json"
-	seedset := make(map[string]plugin.SeedSet, 1)
-	seeds := plugin.SeedSet{
-		EventSeed:       5920220759044230130,
-		RealizationSeed: 3501447260771739518,
-	}
-	seedset["hms-mutator-muncie-alt"] = seeds
-	ec := plugin.EventConfiguration{
-		RealizationNumber: 1,
-		Seeds:             seedset,
-	}
-	bytes, err := json.Marshal(ec)
-	os.Remove(epath)
-	ioutil.WriteFile(epath, bytes, fs.ModeAppend)
-	if err != nil {
-		t.Fail()
-	}
-}*/

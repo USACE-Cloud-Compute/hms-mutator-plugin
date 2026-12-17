@@ -1,24 +1,12 @@
 package utils
 
-import (
-	"fmt"
-	"os"
-	"testing"
-)
+import "testing"
 
-func TestRead_StormTypeDists(t *testing.T) {
-	bytes, err := os.ReadFile("/workspaces/hms-mutator/exampledata/st1.csv")
-	if err != nil {
-		fmt.Println(err)
-		t.Fail()
+func TestStormTypeDistribution(t *testing.T) {
+	d := DescreteEmpiricalDistributionFromBytes([]byte("day,cumulative\r\n10,0.25\r\n20,0.75\r\n30,1\r\n"))
+	for p, want := range map[float64]int{-1: 10, 0: 10, .25: 10, .5: 20, .75: 20, 1: 30, 1.1: 30} {
+		if got := d.Sample(p); got != want {
+			t.Errorf("Sample(%g) = %d, want %d", p, got, want)
+		}
 	}
-	dists := DescreteEmpiricalDistributionFromBytes(bytes)
-	fmt.Println(dists.Sample(-1))
-	fmt.Println(dists.Sample(0))
-	fmt.Println(dists.Sample(.25))
-	fmt.Println(dists.Sample(.5))
-	fmt.Println(dists.Sample(.75))
-	fmt.Println(dists.Sample(1))
-	fmt.Println(dists.Sample(1.1))
-	fmt.Println(dists)
 }

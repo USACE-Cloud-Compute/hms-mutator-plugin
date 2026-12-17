@@ -5,10 +5,24 @@ Start a topic branch from main and include the issue number when available.
 Keep wire names, seed types, output paths and action order stable. Update the
 [change log](CHANGELOG.md) and run the [plugin regression checks](README.md#build-and-verify).
 
-Run gofmt on changed Go files and `go vet ./...` in the development image.
-Run `go test -mod=readonly -count=1 -shuffle=on ./...` only in an isolated
-workspace with disposable model data. Legacy tests reference absolute model
-paths and can rename storms or write grids. The focused CI job avoids those tests.
+Run gofmt on changed Go files. Follow the README to run the full suite twice
+with shuffling and run vet in the Linux builder. Check that `git diff -- examples testdata`
+is empty. Manual workflow runs exercise the full suite and vet while pull requests
+retain focused builder checks pending Linux verification.
+
+### Manual model preparation
+
+The three VS Code payload profiles launch the plugin directly with their configured
+environment files. Automated tests never launch these profiles.
+Run the Trinity helpers explicitly in a development environment with GDAL.
+
+- `go run tools/storms.go rename STORM_DIR` renames three-part DSS names in place.
+  Use a disposable copy. A failure can leave some files renamed.
+- `go run tools/storms.go grid INPUT.grid NEW.grid` uses the first configured
+  payload action's `storms_store` and `storms_directory`. It assumes the Trinity
+  rank occupies bytes 19 through 22 and requires a new output path.
+
+### Baselines
 
 The [expected control file](testdata/golden/selected.control) was derived by
 hand from the synthetic 2020 year boundary and the CRLF serialization in
