@@ -4,6 +4,9 @@
 
 ### Added
 
+- Replace private model tests with synthetic inputs across all five packages. Run the HMS package in CI and exercise the full shuffled suite and vet on manual workflow runs.
+- Move Trinity storm conversion to an explicit tool and launch configured VS Code payloads outside the test suite. Remove unreachable realization CSV parsing while preserving the existing empty result.
+
 - Select OGR drivers independently with `transposition_domain_driver` and `watershed_domain_driver`. Both default to `GPKG`. GeoJSON inputs now require explicit driver selection.
 
 - Cover all five spatial actions with synthetic GeoJSON, fixed seeds and matching GeoPackage checks in the builder.

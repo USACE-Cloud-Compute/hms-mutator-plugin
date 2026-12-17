@@ -8,34 +8,22 @@
             "name": "Launch Mutator",
             "type": "go",
             "request": "launch",
-            "mode": "test",
+            "mode": "debug",
             "program": "${workspaceFolder}",
-            "args": [
-                "-test.run",
-                "Test_Main"
-            ],
             "envFile": "/workspaces/hms-mutator/exampledata/envfiles/.env-bestestimate"
         },{
             "name": "Test Fishnets",
             "type": "go",
             "request": "launch",
-            "mode": "test",
+            "mode": "debug",
             "program": "${workspaceFolder}",
-            "args": [
-                "-test.run",
-                "Test_Main"
-            ],
             "envFile": "/workspaces/.fishnets-env"
         },{
             "name": "Test Storms",
             "type": "go",
             "request": "launch",
-            "mode": "test",
+            "mode": "debug",
             "program": "${workspaceFolder}",
-            "args": [
-                "-test.run",
-                "Test_Main"
-            ],
             "envFile": "/workspaces/.storms-env"
         },{
             "name": "Test Storms CSV",

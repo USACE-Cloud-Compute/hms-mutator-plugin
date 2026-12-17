@@ -1,150 +1,119 @@
 package hms
 
 import (
-	"fmt"
-	"io/ioutil"
-	"math"
-	"math/rand"
-	"strings"
+	"bytes"
+	"os"
 	"testing"
 	"time"
 )
 
-func TestReadMetModel(t *testing.T) {
-	path := "/workspaces/hms-mutator/exampledata/SST.met"
-	bytes, err := ioutil.ReadFile(path)
+func modelFile(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
 	if err != nil {
-		t.Fail()
+		t.Fatal(err)
 	}
-	m, err := ReadMet(bytes)
-	if !strings.Contains(m.lines[0], PrecipStartKeyword) {
-		t.Fail()
-	}
-	if err != nil {
-		t.Fail()
-	}
+	return data
 }
-func TestReadMca(t *testing.T) {
-	path := "/workspaces/hms-mutator/exampledata/Uncertainty_1.mca"
-	bytes, err := ioutil.ReadFile(path)
-	if err != nil {
-		t.Fail()
-	}
-	m, _ := ReadMca(bytes)
-	if !m.HasRealizations {
-		t.Fail()
-	}
-}
+
 func TestReadManipulateWriteMetModel(t *testing.T) {
-	path := "/workspaces/hms-mutator/exampledata/AORC.met"
-	bytes, err := ioutil.ReadFile(path)
+	m, err := ReadMet(modelFile(t, "../examples/inputs/spatial/sample.met"))
 	if err != nil {
-		t.Fail()
+		t.Fatal(err)
 	}
-	m, _ := ReadMet(bytes)
-	m.UpdateStormCenter("1", "2")
-	m.UpdateStormName("updated name")
-	//m.UpdateTimeShift("45")
-	outbytes, _ := m.WriteBytes()
-	fmt.Println(string(outbytes))
-}
-func TestReadControl(t *testing.T) {
-	path := "/workspaces/hms-mutator/exampledata/Dec_2013.control"
-	bytes, err := ioutil.ReadFile(path)
+	if err := m.UpdateStormCenter("-476.149763", "97.720819"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.UpdateStormName("ST1_demo"); err != nil {
+		t.Fatal(err)
+	}
+	grid := time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)
+	if err := m.UpdatePrecipTimeShift(false, grid.Add(time.Hour), grid, 0); err != nil {
+		t.Fatal(err)
+	}
+	got, err := m.WriteBytes()
 	if err != nil {
-		t.Fail()
+		t.Fatal(err)
 	}
-	c, _ := ReadControl(bytes)
-	if c.Name != "Dec_2013" {
-		t.Fail()
-	}
-	if c.StartDate != "19 December 2013" {
-		t.Fail()
-	}
-	if c.StartTime != "23:59" { //this is a work around
-		t.Fail()
+	if !bytes.Equal(got, modelFile(t, "../testdata/golden/spatial/selected.met")) {
+		t.Fatalf("unexpected met file %q", got)
 	}
 }
+
+func TestReadCsvRemainsNoOp(t *testing.T) {
+	got, err := ReadCsv([]byte("name, count\r\nexample, 7\r\n"))
+	if err != nil || got.Query != nil {
+		t.Fatalf("unexpected realization lookup %+v, %v", got, err)
+	}
+}
+
+func TestReadMca(t *testing.T) {
+	for _, line := range []string{"", "     Number Of Realizations: 7\r\n"} {
+		m, err := ReadMca([]byte(line + "     Seed Value: 42\r\nEnd:"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !m.HasRealizations {
+			t.Fatal("missing realization count")
+		}
+		if err := m.UpdateSeed(9007199254740993); err != nil {
+			t.Fatal(err)
+		}
+		const want = "     Number Of Realizations: 1\r\n     Seed Value: 9007199254740993\r\nEnd:\r\n"
+		if got := string(m.ToBytes()); got != want {
+			t.Errorf("initial count line %q produced %q", line, got)
+		}
+	}
+	if _, err := ReadMca([]byte("End:")); err == nil {
+		t.Error("accepted missing seed")
+	}
+}
+
 func TestControlOffset(t *testing.T) {
-	path := "/workspaces/hms-mutator/exampledata/Dec_2013.control"
-	bytes, err := ioutil.ReadFile(path)
+	c, err := ReadControl([]byte("Control: Dec_2013\r\n     Start Date: 19 December 2013\r\n     Start Time: 23:59\r\nEnd:\r\n"))
 	if err != nil {
-		t.Fail()
+		t.Fatal(err)
 	}
-	c, _ := ReadControl(bytes)
-	//control time is 19 December 2013 23:59
-	mins := c.ComputeOffset("20DEC2013:2359") //grid time needs to be offset backward.
-	if mins < 0 {
-		t.Fail()
+	if c.Name != "Dec_2013" || c.StartDate != "19 December 2013" || c.StartTime != "23:59" {
+		t.Fatalf("unexpected control %+v", c)
 	}
-	mins = c.ComputeOffset("18DEC2013:2359") //gridtime needs to be offset forward
-	if mins > 0 {
-		t.Fail()
-	}
-}
-func TestReadGrid(t *testing.T) {
-	path := "/workspaces/hms-mutator/exampledata/IC_Transpose-v2.grid"
-	bytes, err := ioutil.ReadFile(path)
-	if err != nil {
-		t.Fail()
-	}
-	g, _ := ReadGrid(bytes)
-	if len(g.Events) != 24 {
-		t.Fail()
-	}
-}
-func TestSelectGrid(t *testing.T) {
-	path := "/workspaces/hms-mutator/exampledata/WhiteRiver_Muncie.grid"
-	bytes, err := ioutil.ReadFile(path)
-	if err != nil {
-		t.Fail()
-	}
-	g, _ := ReadGrid(bytes)
-	rnd := rand.New(rand.NewSource(1234))
-	for i := 0; i < 100; i++ {
-		e, _, _ := g.SelectEvent(rnd.Int63())
-		fmt.Printf("%v: %v\n", i, e.Name)
+	for grid, want := range map[string]int{"20DEC2013:2359": 1440, "18DEC2013:2359": -1440, "19DEC2013:2359": 0} {
+		if got := c.ComputeOffset(grid); got != want {
+			t.Errorf("%s offset = %d, want %d", grid, got, want)
+		}
 	}
 }
 
 func TestReadSelectUpdateWriteGrid(t *testing.T) {
-	path := "/workspaces/hms-mutator/exampledata/IC_Transpose-v2.grid"
-	bytes, err := ioutil.ReadFile(path)
+	g, err := ReadGrid(modelFile(t, "../examples/inputs/spatial/sample.grid"))
 	if err != nil {
-		t.Fail()
+		t.Fatal(err)
 	}
-	g, _ := ReadGrid(bytes)
-	rnd := rand.New(rand.NewSource(1234))
-	e, temp, _ := g.SelectEvent(rnd.Int63())
-	_ = e.UpdateDSSFile("Storm")
-	s := string(g.ToBytes(e, temp))
-	fmt.Println(s)
+	if len(g.Events) != 1 {
+		t.Fatalf("got %d events, want 1", len(g.Events))
+	}
+	event, temp, err := g.SelectEvent(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if event.Name != "ST1_demo" {
+		t.Fatalf("unexpected event %q", event.Name)
+	}
+	if err := event.UpdateDSSFile("Storm"); err != nil {
+		t.Fatal(err)
+	}
+	if got := g.ToBytes(event, temp); !bytes.Equal(got, modelFile(t, "../testdata/golden/spatial/selected.grid")) {
+		t.Fatalf("unexpected grid %q", got)
+	}
 }
 
-func TestReadBootstrapSelectUpdateWriteGrid(t *testing.T) {
-	path := "/workspaces/hms-mutator/exampledata/IC_Transpose-v2.grid"
-	bytes, err := ioutil.ReadFile(path)
-	if err != nil {
-		t.Fail()
+func TestGridBootstrap(t *testing.T) {
+	g := GridFile{Events: []PrecipGridEvent{{Name: "first"}, {Name: "second"}}}
+	// Seed 1 draws index 1 twice, exercising sampling with replacement.
+	if err := g.Bootstrap(1, 2); err != nil {
+		t.Fatal(err)
 	}
-	g, _ := ReadGrid(bytes)
-	rnd := rand.New(rand.NewSource(1234))
-	g.Bootstrap(rnd.Int63(), len(g.Events))
-	for _, pge := range g.Events {
-		fmt.Printf("Event Name: %v \n", pge.Name)
+	if len(g.Events) != 2 || g.Events[0].Name != "second" || g.Events[1].Name != "second" {
+		t.Fatalf("unexpected bootstrap %+v", g.Events)
 	}
-	e, temp, _ := g.SelectEvent(rnd.Int63())
-	_ = e.UpdateDSSFile("Storm")
-	s := string(g.ToBytes(e, temp))
-	fmt.Println(s)
-}
-func TestTimeSubstitution(t *testing.T) {
-	control := time.Date(2017, 9, 17, 1, 0, 0, 0, time.UTC)
-	fmt.Println(control)
-	grid := time.Date(1981, 2, 16, 0, 0, 0, 0, time.UTC)
-	fmt.Println(grid)
-	duration := -control.Sub(grid).Minutes()
-	fmt.Println(duration)
-	rounded := math.Round(duration)
-	fmt.Println(rounded)
 }

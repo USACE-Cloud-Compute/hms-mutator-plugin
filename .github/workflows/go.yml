@@ -20,7 +20,8 @@ jobs:
       - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00
         with:
           go-version: "1.27.5"
-      - run: go test -mod=readonly -count=1 -run ^TestBasinControlRollover$ ./hms
+      - name: Check HMS model files
+        run: go test -mod=readonly -count=1 -shuffle=on ./hms
       - name: Check default and production builds stay aligned
         run: cmp Dockerfile Dockerfile.prod
       - name: Test with native libraries in the builder
@@ -29,5 +30,14 @@ jobs:
           docker run --rm --network=none -e HMS_TEST_GPKG=1 hms-builder go test -mod=readonly -count=1 -shuffle=on -run '^(TestBasinExample|TestSimulation.*|TestSpatialExamples|TestSpatialDrivers)$' . ./utils ./actions
       - name: Test the release image offline
         run: |
-          docker build -t hms-mutator-plugin:ci .
+          docker build -f Dockerfile.prod -t hms-mutator-plugin:ci .
           HMS_TEST_IMAGE=hms-mutator-plugin:ci go test -mod=readonly -count=1 -shuffle=on examples_test.go
+      - name: Verify the full suite before expanding pull request checks
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          for run in 1 2; do
+            docker run --rm --network=none -e HMS_TEST_GPKG=1 hms-builder go test -mod=readonly -count=1 -shuffle=on ./...
+          done
+      - name: Vet all packages in the builder
+        if: github.event_name == 'workflow_dispatch'
+        run: docker run --rm --network=none hms-builder go vet ./...
