@@ -4,6 +4,11 @@ This Cloud Compute **Plugin** prepares HEC-HMS basin, control and storm inputs.
 It can also generate candidate storm locations and a simulation event table for
 HMS Runner. It does not execute HEC-HMS. See the [MIT license](LICENSE).
 
+**Upgrading from v1.0.4?** Check the [release checklist](standards.md#before-changing-a-registered-image)
+before switching images. The filesystem environment variable changed, the
+image no longer registers TileDB, and full simulation now writes CSV for
+every store name.
+
 ## Run locally without credentials
 
 From the repository root in Bash, build the production image and run the
@@ -185,6 +190,12 @@ dev container. The release workflow builds `Dockerfile`, kept identical to
 The default UID/GID is 65532. Grant write access to output mounts, `/data`
 and `/app/data` for model jobs. Spatial actions also need a writable temporary directory. Size memory and disk for the grid catalog,
 DSS files and generated coordinates. Production resource use is unmeasured.
+
+For a read-only model mount, create the `output` directory in the source
+before mounting it and mount a separate writable directory at `/model/output`.
+Alternatively mount the payload directory and `inputs` separately as read-only.
+Simulation CSV files use mode `0600` on Linux. Check the downstream reader's
+UID as well as the writer's access.
 
 Run the HMS file tests with Go alone, without GDAL or private model data.
 

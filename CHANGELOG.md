@@ -4,6 +4,8 @@
 
 ### Added
 
+- Document release checks for jobs upgrading from v1.0.4, including filesystem configuration, TileDB dependencies, image tags and Linux output permissions.
+
 - Replace private model tests with synthetic inputs across all five packages. Run the HMS package in CI and exercise the full shuffled suite and vet on manual workflow runs.
 - Move Trinity storm conversion to an explicit tool and launch configured VS Code payloads outside the test suite. Remove unreachable realization CSV parsing while preserving the existing empty result.
 

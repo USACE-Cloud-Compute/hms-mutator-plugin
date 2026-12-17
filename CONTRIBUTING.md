@@ -8,7 +8,8 @@ Keep wire names, seed types, output paths and action order stable. Update the
 Run gofmt on changed Go files. Follow the README to run the full suite twice
 with shuffling and run vet in the Linux builder. Check that `git diff -- examples testdata`
 is empty. Manual workflow runs exercise the full suite and vet while pull requests
-retain focused builder checks pending Linux verification.
+retain focused builder checks. Record the image digest and platform for each
+release candidate in the [release checklist](standards.md#before-changing-a-registered-image).
 
 ### Manual model preparation
 
