@@ -4,6 +4,8 @@
 
 ### Added
 
+- Exercise full simulation with best-estimate, bootstrap and jackknife catalogs. Compare repeat runs with six-event CSV baselines and check missing inputs and invalid configuration.
+
 - Document seven HMS actions and add an offline basin and control file regression for native and image runs.
 - Log startup, action and completion context with configurable verbosity.
 
@@ -16,6 +18,8 @@
 - Exit nonzero on reported initialization and action failures, including failed location and simulation CSV writes.
 
 ### Fixed
+
+- Run Linux simulation image tests as the host user so they can compare owner-only CSV outputs.
 
 - Install pkg-config in development and builder images and check GDAL discovery before compiling.
 

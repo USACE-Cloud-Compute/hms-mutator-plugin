@@ -33,6 +33,33 @@ The only available basin is 0. The control start moves three hours from
 mutation only. Preserve the CRLF delimiters in HMS control files. Runs replace
 the two files in the ignored `examples/output/` directory.
 
+## Reproduce a full simulation
+
+From the repository root after building the image, run this Bash example.
+The action reads storm filenames, two fishnets, seasonal distributions, seeds
+and blocks. The empty DSS files model a catalog listing. No HMS run is needed.
+
+```bash
+cd examples
+mkdir -p output
+docker run --rm --network=none --user "$(id -u):$(id -g)" \
+  --env-file .env-mnt -e CC_PAYLOAD_ID=full_simulation_sst -e TZ=UTC \
+  -v "${PWD}:/model" hms-mutator-plugin:local
+cmp output/best_estimate.csv ../testdata/golden/best_estimate.csv
+cd ..
+```
+
+Each payload writes six events. Change the payload ID and comparison filename
+to run the other methods.
+
+| Payload ID | Output under `examples/output/` |
+| --- | --- |
+| [full_simulation_sst](examples/full_simulation_sst/payload) | best_estimate.csv |
+| [full_simulation_sst-bootstrap](examples/full_simulation_sst-bootstrap/payload) | bootstrap.csv |
+| [full_simulation_sst-jackknife](examples/full_simulation_sst-jackknife/payload) | jackknife.csv |
+
+See the [baseline notes](testdata/README.md) for the input layout and sampling assumptions.
+
 ## Payload and stores
 
 The pinned Go SDK (`7fa12ab571fd`) reads `CC_STORE_TYPE=FS` and loads
@@ -111,7 +138,7 @@ DSS files and generated coordinates. Production resource use is unmeasured.
 
 ```bash
 make build
-go test -mod=readonly -count=1 -run '^TestBasinExample$' .
+go test -mod=readonly -count=1 -shuffle=on -run '^(TestBasinExample|TestSimulation.*)$' . ./utils ./actions
 HMS_TEST_IMAGE=hms-mutator-plugin:local go test -count=1 examples_test.go
 ```
 
