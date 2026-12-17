@@ -65,6 +65,12 @@ to run the other methods.
 
 See the [baseline notes](testdata/README.md) for the input layout and sampling assumptions.
 
+For bootstrap sampling, event numbers start at 1. Event N uses seed row
+N−1 for both the individual draw and any pool refresh at that event.
+Block and realization sampling reuse the pool from their first seeded event.
+Earlier images refreshed from the following row. Pin the previous image and
+seed file when reproducing historical bootstrap runs.
+
 ## Run the spatial examples
 
 Build the image as above. From the repository root in Bash, run the five

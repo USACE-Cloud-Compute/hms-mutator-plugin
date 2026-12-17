@@ -213,7 +213,14 @@ func compute(stormNames []string, calibrationEventNames []string, basinRootDir s
 	results := make(FullSimulationResult, 0)
 	realizationIndex := -1
 	for _, b := range blocks {
-		//right here i would have logic to determine if the sampler needs to be updated for the list of storms at either the realization or block level
+		// A pool refresh needs the first event's seed. Empty blocks and
+		// blocks beyond the supplied seed series produce no draws.
+		if b.BlockEventCount == 0 || b.BlockEventStart > int64(len(seeds)) {
+			continue
+		}
+		if b.BlockEventStart < 1 {
+			return nil, fmt.Errorf("invalid block start event %d: event numbers start at 1", b.BlockEventStart)
+		}
 		if sampler.SamplingLevel() == "block" {
 			sampler.SampleNames(b.BlockEventStart, int64(b.RealizationIndex), seeds) //find the right event number at the start of a block
 		}
