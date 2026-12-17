@@ -49,12 +49,16 @@ omitting unrelated GDAL code. For each payload ID the producing command was
 payload and environment with the absolute fixture root. CI exercises the
 complete Linux binary and production image against these same bytes.
 
-The tests preserve the current realization-level sampler behavior. Bootstrap
-refreshes use `seeds[block_event_start]` while individual draws use
-`seeds[event_number-1]`. A refresh at the final event can index past the
-seed slice. Review that convention separately before changing expected values.
+The corrected bootstrap baseline uses the fixtures at `c18967b` with the
+one-based event lookup fix. The two realization pools use seed rows 0 and 3
+for events 1 and 4. Independent Go random draws over the fixture's water years
+select storms from 2014, 2014, 2010, 2012, 2010 and 2012 in order. Rows 1, 2
+and 5 changed. Verify with the production image command above on Linux
+amd64 using Go 1.27.5 and the pinned modules. The other baselines are unchanged.
 Jackknife uses the existing rotating five-water-year exclusion window.
-These cases do not verify other refresh levels, real DSS contents or HMS execution.
+The [boundary test](../actions/full_simulation_sst_test.go) checks event,
+block and realization refreshes including a final single-event block.
+These cases do not verify real DSS contents or HMS execution.
 
 ## Spatial baselines
 

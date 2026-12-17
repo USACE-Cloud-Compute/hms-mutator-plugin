@@ -29,6 +29,10 @@
 
 ### Fixed
 
+- Use the refresh event's own seed when sampling a bootstrap storm pool.
+  This changes bootstrap results and prevents a final-event refresh from
+  reading past the seed array. Best-estimate and jackknife draws are unchanged.
+
 - Retain every evaluated candidate and its validity flag in
   `AllStormsAllLocations.csv`. Previously, only the last candidate for each storm survived.
 - Write the header of `AllStormsAllLocations.csv` on its own line.

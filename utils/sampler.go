@@ -138,18 +138,14 @@ func (b *BootstrapSampler) SamplingLevel() string {
 }
 
 // SampleNames builds a bootstrap resample of the catalog: it repeatedly picks
-// a random water year (seeded by seeds[event].EventSeed) and appends that
+// a random water year (seeded by the one-based refresh event) and appends that
 // year's storms until the resampled pool equals the full catalog size, i.e.
 // a size-N resample with replacement.
-//
-// Note: delta is computed as maxYear-minYear, so the highest water year is
-// not selectable (Int31n(delta) yields [minYear, maxYear-1]); and if the
-// catalog spans a single year, delta is 0 and Int31n(0) panics.
 func (b *BootstrapSampler) SampleNames(event int64, realization int64, seeds []SeedSet) error {
 	stormCount := len(b.StormNames)
 	sample := make([]string, 0)
 	// Seed the RNG with this event's seed so the resample is reproducible.
-	rng := rand.New(rand.NewSource(seeds[event].EventSeed)) // check with haden.
+	rng := rand.New(rand.NewSource(seeds[event-1].EventSeed))
 	delta := b.maxYear - b.minYear
 	i := 0
 	for {
