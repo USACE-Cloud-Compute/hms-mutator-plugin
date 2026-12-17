@@ -1,0 +1,4 @@
+[
+  {"realization_index": 1, "block_index": 1, "block_event_start": 1, "block_event_end": 3, "block_event_count": 3},
+  {"realization_index": 2, "block_index": 2, "block_event_start": 4, "block_event_end": 6, "block_event_count": 3}
+]

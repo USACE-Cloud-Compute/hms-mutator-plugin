@@ -4,6 +4,8 @@
 
 ### Added
 
+- Exercise full simulation with best-estimate, bootstrap and jackknife catalogs. Compare repeat runs with six-event CSV baselines and check missing inputs and invalid configuration.
+
 - Document seven HMS actions and add an offline basin and control file regression for native and image runs.
 - Log startup, action and completion context with configurable verbosity.
 

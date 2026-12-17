@@ -1,0 +1,7 @@
+event_number,storm_path,x,y,storm_type,storm_date,basin_path
+1,20130601_72hr_ST2_04.dss,200.5,10,ST2,20160429,basins/2016-04-29_Demo_dry
+2,20130601_72hr_ST2_04.dss,220,20.25,ST2,20110530,basins/2011-05-30_Demo_wet
+3,20100601_72hr_ST1_01.dss,100.5,10,ST1,20120330,basins/2012-03-30_Demo_dry
+4,20120601_72hr_ST1_03.dss,120,20.25,ST1,20170331,basins/2017-03-31_Demo_dry
+5,20160601_72hr_ST1_07.dss,100.5,10,ST1,20140331,basins/2014-03-31_Demo_wet
+6,20120601_72hr_ST1_03.dss,100.5,10,ST1,20100301,basins/2010-03-01_Demo_dry
