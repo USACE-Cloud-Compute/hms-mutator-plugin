@@ -19,6 +19,8 @@
 
 ### Fixed
 
+- Run Linux simulation image tests as the host user so they can compare owner-only CSV outputs.
+
 - Install pkg-config in development and builder images and check GDAL discovery before compiling.
 
 - Read and write relative filesystem data sources under their configured root and close S3 readers.

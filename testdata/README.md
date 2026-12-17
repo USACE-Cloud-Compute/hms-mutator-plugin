@@ -20,6 +20,10 @@ docker build -f Dockerfile.prod -t hms-mutator-plugin:local .
 HMS_TEST_IMAGE=hms-mutator-plugin:local go test -count=1 -v -run '^TestSimulationExample$' examples_test.go
 ```
 
+On Linux the simulation containers use the host test runner's UID and GID
+so the runner can read owner-only CSV files. The basin check still exercises
+the default image user. Only the temporary output mount is writable.
+
 Each test launches a fresh process per case and compares two independent runs
 against the same tracked CSV. The absolute tolerance is zero. All coordinates
 are exactly representable fixture values and the plugin selects discrete

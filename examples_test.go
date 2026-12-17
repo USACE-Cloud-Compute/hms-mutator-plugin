@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -73,9 +74,10 @@ func runExample(t *testing.T, binary, id string, expected map[string]string, ext
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
-			// The image runs as UID 65532. Expose only this isolated output directory
-			// for writes and keep the fixture inputs read-only to the container user.
-			if image != "" {
+			// Keep the basin test on the image's default UID. Simulation CSVs
+			// are mode 0600, so Linux bind mounts need the test runner's UID.
+			matchOwner := image != "" && runtime.GOOS == "linux" && id != "select_random_basin"
+			if image != "" && !matchOwner {
 				if err := os.Chmod(root, 0755); err != nil {
 					t.Fatal(err)
 				}
@@ -84,7 +86,7 @@ func runExample(t *testing.T, binary, id string, expected map[string]string, ext
 			if err := os.Mkdir(output, 0755); err != nil {
 				t.Fatal(err)
 			}
-			if image != "" {
+			if image != "" && !matchOwner {
 				if err := os.Chmod(output, 0777); err != nil {
 					t.Fatal(err)
 				}
@@ -132,7 +134,13 @@ func runExample(t *testing.T, binary, id string, expected map[string]string, ext
 			}
 			var cmd *exec.Cmd
 			if image != "" {
-				cmd = exec.CommandContext(ctx, "docker", "run", "--rm", "--network=none", "--env-file", "examples/.env-mnt", "-e", "CC_LOGGING_LEVEL="+level, "-e", "CC_PAYLOAD_ID="+id, "-e", "TZ=UTC", "-v", root+":/model", image)
+				args := []string{"run", "--rm", "--network=none", "--env-file", "examples/.env-mnt",
+					"-e", "CC_LOGGING_LEVEL=" + level, "-e", "CC_PAYLOAD_ID=" + id, "-e", "TZ=UTC"}
+				if matchOwner {
+					args = append(args, "--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()))
+				}
+				args = append(args, "-v", root+":/model:ro", "-v", output+":/model/output", image)
+				cmd = exec.CommandContext(ctx, "docker", args...)
 			} else {
 				cmd = exec.CommandContext(ctx, binary)
 				cmd.Env = append(os.Environ(), "CC_STORE_TYPE=FS", "CC_FSB_ROOT_PATH="+root, "CC_PAYLOAD_ID="+id, "TZ=UTC", "CC_EVENT_IDENTIFIER=1", "CC_LOGGING_LEVEL="+level)
