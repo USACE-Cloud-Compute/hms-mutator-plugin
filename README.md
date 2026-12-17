@@ -101,7 +101,7 @@ and `acceptance_threshold`. See [location generation](actions/stratifiedlocation
 
 ## Build and verify
 
-Use Go 1.27 or newer with CGO, a C/C++ toolchain, GDAL headers
+Use Go 1.27 or newer with CGO, a C/C++ toolchain, `pkg-config`, GDAL headers
 and shared libraries. [Dockerfile.dev](Dockerfile.dev) supplies these for the
 dev container. The release workflow builds `Dockerfile`, kept identical to
 `Dockerfile.prod`. Both run `/app/hms-mutator` on Ubuntu 24.04.

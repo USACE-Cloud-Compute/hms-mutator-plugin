@@ -3,6 +3,7 @@ FROM ubuntu:24.04 AS dev
 COPY --from=go /usr/local/go /usr/local/go
 ENV PATH="/usr/local/go/bin:/go/bin:$PATH" GOPATH=/go CGO_ENABLED=1
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential ca-certificates git gdal-bin gdal-data libgdal-dev \
+    build-essential ca-certificates git gdal-bin gdal-data libgdal-dev pkg-config \
+    && pkg-config --modversion gdal \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src

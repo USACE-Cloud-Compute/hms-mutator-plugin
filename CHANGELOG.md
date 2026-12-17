@@ -17,5 +17,7 @@
 
 ### Fixed
 
+- Install pkg-config in development and builder images and check GDAL discovery before compiling.
+
 - Read and write relative filesystem data sources under their configured root and close S3 readers.
 - Reject out-of-range basin counts before random selection.
