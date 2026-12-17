@@ -29,6 +29,8 @@
 
 ### Fixed
 
+- Write the header of `AllStormsAllLocations.csv` on its own line.
+
 - Isolate polygon files by invocation, check for empty layers, and release owned GDAL geometries and data sources after use.
 
 - Run Linux simulation image tests as the host user so they can compare owner-only CSV outputs.
