@@ -7,7 +7,6 @@ import (
 
 	"github.com/usace-cloud-compute/cc-go-sdk"
 	"github.com/usace-cloud-compute/filesapi"
-	filestore "github.com/usace-cloud-compute/filesapi"
 )
 
 func WriteLocalBytes(b []byte, destinationRoot string, destinationPath string) error {
@@ -38,7 +37,7 @@ func ListAllPaths(ioManager cc.IOManager, StoreKey string, DirectoryKey string, 
 		}
 		return pathList, nil
 	}
-	if s3Session, ok := store.Session.(*cc.FileDataStore[filestore.S3FS]); ok {
+	if s3Session, ok := store.Session.(cc.FileDataStore); ok {
 		rawSession = s3Session.GetFilestore()
 	} else {
 		return pathList, fmt.Errorf("%v was not an s3fs type or a BlockFs", StoreKey)

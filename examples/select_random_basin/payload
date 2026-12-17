@@ -1,0 +1,25 @@
+{
+  "stores": [{"name": "local", "store_type": "FS", "params": {"root": "/model"}}],
+  "inputs": [
+    {"name": "seeds", "store_name": "local", "paths": {"default": "inputs/event.json"}},
+    {"name": "Input_Basin_Directory", "store_name": "local", "paths": {"default": "inputs/basins"}}
+  ],
+  "outputs": [
+    {"name": "Output_Basin_Directory", "store_name": "local", "paths": {"default": "output"}}
+  ],
+  "actions": [
+    {
+      "name": "select_random_basin",
+      "type": "select_random_basin",
+      "attributes": {
+        "maxBasinId": 1,
+        "basinExtension": "basin",
+        "targetBasinFileName": "selected",
+        "controlExtension": "control",
+        "targetControlFileName": "selected",
+        "updateStartDateAndTime": "true",
+        "startDateAndTimeOffset": 3
+      }
+    }
+  ]
+}

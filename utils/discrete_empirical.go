@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/usace-cloud-compute/cc-go-sdk"
-	filestore "github.com/usace-cloud-compute/filesapi"
 )
 
 type DiscreteEmpiricalDistribution struct {
@@ -81,7 +80,7 @@ func ReadStormDistributions(iomanager cc.IOManager, storeKey string, filePaths [
 		}
 		return StormTypeSeasonalityDistributionMap, nil
 	}
-	session, ok := store.Session.(*cc.FileDataStore[filestore.S3FS])
+	session, ok := store.Session.(cc.FileDataStore)
 	if !ok {
 		return StormTypeSeasonalityDistributionMap, fmt.Errorf("%v was not an s3datastore type", storeKey)
 	}

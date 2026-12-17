@@ -1,20 +1,14 @@
 package utils
 
-/*
-func TestReadBlocksFromTDB(t *testing.T) {
-	//register tiledb
-	cc.DataStoreTypeRegistry.Register("TILEDB", tiledb.TileDbEventStore{})
-	pm, err := cc.InitPluginManager()
-	if err != nil {
-		fmt.Println(err)
-		t.Fail()
-	}
+import "testing"
 
-	blocks, err := ReadBlocksFromTiledb(pm, "store", "blocks")
+func TestSimulationBlocks(t *testing.T) {
+	a := simulationInput(t, "blocks_datasource_key", `[{"realization_index":1,"block_index":2,"block_event_count":3,"block_event_start":4,"block_event_end":6}]`)
+	got, err := GetBlocks(a)
 	if err != nil {
-		fmt.Println(err)
-		t.Fail()
+		t.Fatal(err)
 	}
-	fmt.Println(blocks)
+	if len(got) != 1 || got[0] != (Block{RealizationIndex: 1, BlockIndex: 2, BlockEventCount: 3, BlockEventStart: 4, BlockEventEnd: 6}) {
+		t.Fatalf("unexpected blocks %v", got)
+	}
 }
-*/

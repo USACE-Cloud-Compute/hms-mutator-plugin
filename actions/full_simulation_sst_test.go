@@ -1,62 +1,27 @@
 package actions
 
 import (
-	"fmt"
 	"os"
-	"strconv"
-	"strings"
+	"path/filepath"
 	"testing"
 
 	"github.com/usace-cloud-compute/cc-go-sdk"
-	tiledb "github.com/usace-cloud-compute/cc-go-sdk/tiledb-store"
 )
 
-func Test_RecordSet(t *testing.T) {
-	datapath := "/workspaces/hms-mutator/exampledata/trinity/storms.csv"
-	data, err := os.ReadFile(datapath)
-	if err != nil {
-		t.Fail()
+func TestSimulationCSV(t *testing.T) {
+	root := t.TempDir()
+	manager := cc.IOManager{Stores: []cc.DataStore{{Name: "store", StoreType: cc.FSB, Parameters: cc.PayloadAttributes{"root": root}}}}
+	ds := cc.DataSource{StoreName: "store", Paths: map[string]string{"default": "storms.csv"}}
+	rows := FullSimulationResult{{EventNumber: 1, StormPath: "storm", X: 1.5, Y: 2, StormType: "ST1", StormDate: "20200102", BasinPath: "basin"}}
+	if err := writeResultsToCSV(manager, ds, rows); err != nil {
+		t.Fatal(err)
 	}
-	datastring := string(data)
-	datalines := strings.Split(datastring, "\n")
-	records := FullSimulationResult{}
-	//skip header
-	for i, r := range datalines {
-		if i != 0 {
-			elements := strings.Split(r, ",")
-			en, err := strconv.Atoi(elements[0])
-			if err != nil {
-				t.Fail()
-			}
-			x, err := strconv.ParseFloat(elements[2], 64)
-			if err != nil {
-				t.Fail()
-			}
-			y, err := strconv.ParseFloat(elements[3], 64)
-			if err != nil {
-				t.Fail()
-			}
-			er := EventResult{
-				EventNumber: int64(en),
-				StormPath:   elements[1],
-				X:           x,
-				Y:           y,
-				StormType:   elements[4],
-				StormDate:   elements[5],
-				BasinPath:   elements[6],
-			}
-			records = append(records, er)
-		}
-	}
-	//register tiledb
-	cc.DataStoreTypeRegistry.Register("TILEDB", tiledb.TileDbEventStore{})
-	pm, err := cc.InitPluginManager()
+	got, err := os.ReadFile(filepath.Join(root, "storms.csv"))
 	if err != nil {
-		t.Fail()
+		t.Fatal(err)
 	}
-	err = writeResultsToTileDB(pm, "store", records, "storms")
-	if err != nil {
-		fmt.Println(err)
-		t.Fail()
+	const want = "event_number,storm_path,x,y,storm_type,storm_date,basin_path\n1,storm,1.5,2,ST1,20200102,basin"
+	if string(got) != want {
+		t.Fatalf("unexpected CSV %q", got)
 	}
 }

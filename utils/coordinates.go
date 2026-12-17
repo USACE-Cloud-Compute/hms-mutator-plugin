@@ -11,7 +11,6 @@ import (
 	"github.com/HydrologicEngineeringCenter/go-statistics/statistics"
 	"github.com/dewberry/gdal"
 	"github.com/usace-cloud-compute/cc-go-sdk"
-	filestore "github.com/usace-cloud-compute/filesapi"
 )
 
 type CoordinateList struct {
@@ -134,7 +133,7 @@ func ReadFishNets(iomanager cc.IOManager, storeKey string, filePaths []string, f
 		}
 		return FishNetMap, nil
 	}
-	session, ok := store.Session.(*cc.FileDataStore[filestore.S3FS])
+	session, ok := store.Session.(cc.FileDataStore)
 	if !ok {
 		return FishNetMap, fmt.Errorf("%v was not an s3datastore type", storeKey)
 	}
