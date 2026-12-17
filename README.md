@@ -154,7 +154,11 @@ lookups also search their parent. Keep data source names and case intact.
 * **stratified_locations** writes candidate coordinates to `Locations` and
   per-storm .grid files beside `GridFile`.
 * **valid_stratified_locations** writes storm CSVs and `AllStormsAllLocations.csv`
-  under the payload output `ValidLocations`.
+  under the payload output `ValidLocations`. Each storm CSV lists only accepted
+  coordinates. The aggregate includes one row per storm and candidate center
+  in a seeded shuffle. Its `IsValid` column marks accepted placements as
+  `true` and rejected placements as `false`. Allow memory and disk space for
+  the number of storms multiplied by the number of candidate centers.
 * **normal_density_locations** writes `all_normal_scramble.csv` under `Locations`.
   Supply `radius`, `alpha`, `count` and `seed`.
 * **storm_typed_normal_density_locations** takes the same density settings plus

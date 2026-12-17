@@ -29,6 +29,8 @@
 
 ### Fixed
 
+- Retain every evaluated candidate and its validity flag in
+  `AllStormsAllLocations.csv`. Previously, only the last candidate for each storm survived.
 - Write the header of `AllStormsAllLocations.csv` on its own line.
 
 - Isolate polygon files by invocation, check for empty layers, and release owned GDAL geometries and data sources after use.
