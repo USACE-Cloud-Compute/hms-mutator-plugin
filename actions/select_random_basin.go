@@ -35,6 +35,9 @@ func InitSelectBasinAction(action cc.Action, seedSet utils.SeedSet, inputDs cc.D
 func (sba SelectBasinAction) Compute() (time.Time, error) {
 	//get range of basin scenarios (ints between 0 and n?)
 	maxbasinid := sba.action.Attributes.GetIntOrFail("maxBasinId")
+	if maxbasinid <= 0 || maxbasinid > 1<<31-1 {
+		return time.Time{}, fmt.Errorf("maxBasinId must be between 1 and %d", 1<<31-1)
+	}
 	basinExtension := sba.action.Attributes.GetStringOrFail("basinExtension")
 	targetBasinFileName := sba.action.Attributes.GetStringOrFail("targetBasinFileName")
 	controlExtension := sba.action.Attributes.GetStringOrFail("controlExtension")
@@ -98,7 +101,6 @@ func (sba SelectBasinAction) Compute() (time.Time, error) {
 
 	//upload the file to filesapi with the appropriate new name.
 	outDS.Paths["default"] = fmt.Sprintf("%v/%v.%v", outDSRoot, targetControlFileName, controlExtension)
-	fmt.Println(outDS.Paths["default"])
 	err = utils.PutFile(controlbytes, pm.IOManager, sba.outputDS, "default")
 	if err != nil {
 		return time.Now(), err

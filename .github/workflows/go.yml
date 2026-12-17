@@ -1,33 +1,33 @@
-name: Go
+name: HMS basin regression tests
 
-on:
+"on":
+  pull_request:
   push:
-    branches: ["test"]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  build:
-    runs-on: debian:bullseye
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - name: apt update
-        run: apt update
-      - name: build essential
-        run: apt -y install build-essential
-      - name: install gdal
-        run: apt -y install gdal-bin gdal-data libgdal-dev
-
-      - name: checkout code
-        uses: actions/checkout@v3
-
-      - name: checkout code
-        uses: actions/checkout@v3
-
-      - name: Set up Go
-        uses: actions/setup-go@v3
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
-          go-version: 1.23.6
-
-      - name: Build
-        run: go build -v ./...
-
-      - name: Test
-        run: go test -v ./...
+          persist-credentials: false
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00
+        with:
+          go-version: "1.27.5"
+      - run: go test -mod=readonly -count=1 -run ^TestBasinControlRollover$ ./hms
+      - name: Check default and production builds stay aligned
+        run: cmp Dockerfile Dockerfile.prod
+      - name: Test with native libraries in the builder
+        run: |
+          docker build --target builder -t hms-builder .
+          docker run --rm --network=none hms-builder go test -mod=readonly -count=1 -run '^(TestBasinExample|TestSimulation.*)$' . ./utils ./actions
+      - name: Test the release image offline
+        run: |
+          docker build -t hms-mutator-plugin:ci .
+          HMS_TEST_IMAGE=hms-mutator-plugin:ci go test -mod=readonly -count=1 examples_test.go

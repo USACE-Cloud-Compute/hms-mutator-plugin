@@ -2,18 +2,25 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"strings"
 	"testing"
 
 	"github.com/usace-cloud-compute/cc-go-sdk"
-	tiledb "github.com/usace-cloud-compute/cc-go-sdk/tiledb-store"
 	"github.com/usace-cloud-compute/hms-mutator/utils"
 )
 
+// Retain the launch.json entry point for explicitly configured model runs.
 func Test_Main(t *testing.T) {
-	main()
+	if os.Getenv("CC_PAYLOAD_ID") == "" {
+		t.Skip("requires a configured model payload")
+	}
+	if err := run(slog.Default()); err != nil {
+		t.Fatal(err)
+	}
 }
+
 func Test_RenameStorms(t *testing.T) {
 	dir := "/workspaces/hms-mutator/exampledata/trinity/storms"
 	entries, err := os.ReadDir(dir)
@@ -37,7 +44,6 @@ func Test_UpdateGridFileStormNames(t *testing.T) {
 	}
 	stringdata := string(data)
 	//fmt.Print(stringdata)
-	cc.DataStoreTypeRegistry.Register("TILEDB", tiledb.TileDbEventStore{})
 	pm, err := cc.InitPluginManager()
 	if err != nil {
 		t.Fail()

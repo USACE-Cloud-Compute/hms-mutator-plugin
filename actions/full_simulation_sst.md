@@ -18,7 +18,7 @@ This action will generate a full simulation sized set of storms, placements, and
 6. sample year uniformly (should be based on a start and end date of the por, making sure the date is contained.)
 7. sample calibration event id (should be 1-6 options.)
 8. get basin file name (should be `44*6*365` combinations.)
-9. store in tiledb database or dump to csv
+9. write event results to CSV
 
 # configuration
 The configuration for this action is fully defined in the action itself, no global attributes or inputs/outputs are necessary.
@@ -76,4 +76,4 @@ An input datasource for seeds and blocks are required and their names must match
 An output datasource named consistently with the output_data_source msut be defined in the action outputs. 
 
 ## stores
-The inputs are largely expected to be in the format of dss or csv files, seeds can be a tile db dataset. If the output_datasource_name refers to a datasource that is associated with a TileDB store it will store in that store. If S3 is used, a csv will be generated.
+Supply blocks as JSON and seeds through either a JSON array or a registered metadata and multidimensional array store. See the [seed input contract](../README.md#actions-in-payload-order). The output_data_source attribute selects a CSV destination on FS or S3.

@@ -1,0 +1,6 @@
+# HMS parses CRLF delimiters and the regression compares exact bytes.
+*.control -text whitespace=cr-at-eol,-blank-at-eof
+*.basin -text whitespace=cr-at-eol
+examples/.env-mnt text eol=lf
+# Preserve existing CRLF source lines while reviewing this file.
+/main.go whitespace=cr-at-eol

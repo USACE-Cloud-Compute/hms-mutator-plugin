@@ -9,4 +9,4 @@
 6. sample year uniformly (should be based on a start and end date of the por, making sure the date is contained.)
 7. sample calibration event id (should be 1-6 options.)
 8. get basin file name (should be `44*6*365` combinations.)
-9. store in tiledb database or dump to csv
+9. write event results to CSV

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
-	"os"
 	"strings"
 
 	"time"
@@ -31,7 +30,7 @@ import (
 //  6. samples a year so the start date falls within the POR,
 //  7. samples a calibration event name,
 //  8. composes the antecedent basin path (basin_root/basin_name/calibration_event/date),
-//  9. stores the results in a TileDB store, or dumps them to CSV.
+//  9. writes the results to CSV.
 //
 // See full_simulation_sst.md for the attribute reference and an example
 // configuration.
@@ -39,7 +38,7 @@ import (
 // FullSimulationSST is the "full-simulation-sst" action. It materializes,
 // for every event of a full realization, a concrete storm, placement, storm
 // start date, and antecedent basin, and writes the results to the configured
-// output data source (a TileDB store, or CSV).
+// output CSV data source.
 //
 // Required action attributes:
 //
@@ -64,24 +63,6 @@ type FullSimulationSST struct {
 	action cc.Action
 }
 
-// FullSimulationResult is the set of per-event outcomes produced by
-// FullSimulationSST.Compute — one record per simulated event, in event order.
-type FullSimulationResult []EventResult
-
-// EventResult is one row of the full-simulation output recordset: the storm
-// chosen for a single event, where it was placed, when it begins, and which
-// antecedent basin model applies. The eventstore tags define the column
-// names used when the recordset is written to an event store.
-type EventResult struct {
-	EventNumber int64   `eventstore:"event_number"` // 1-based event index within the realization
-	StormPath   string  `eventstore:"storm_path"`   // storm catalog name (file name without extension)
-	X           float64 `eventstore:"x"`            // sampled fishnet x coordinate
-	Y           float64 `eventstore:"y"`            // sampled fishnet y coordinate
-	StormType   string  `eventstore:"storm_type"`   // storm type parsed from the storm name
-	StormDate   string  `eventstore:"storm_date"`   // sampled storm start date, YYYYMMDD
-	BasinPath   string  `eventstore:"basin_path"`   // antecedent basin model path
-}
-
 // InitFullRealizationSST wraps a configured cc.Action as a FullSimulationSST,
 // ready for Compute to be invoked on it.
 func InitFullRealizationSST(a cc.Action) *FullSimulationSST {
@@ -93,9 +74,8 @@ func InitFullRealizationSST(a cc.Action) *FullSimulationSST {
 // configuration, calibration event names, seeds, and blocks), constructs the
 // storm sampler selected by the sampling_method attribute, materializes one
 // EventResult per event via compute, and writes the results to the output
-// data source: a TileDB store when the output source's store name is
-// "store", otherwise a CSV file through the IO manager.
-func (frsst *FullSimulationSST) Compute(pm *cc.PluginManager) error {
+// data source as CSV.
+func (frsst *FullSimulationSST) Compute() error {
 	a := frsst.action
 	//get parameters
 	//time range of POR
@@ -191,7 +171,7 @@ func (frsst *FullSimulationSST) Compute(pm *cc.PluginManager) error {
 		return err
 	}
 	// Blocks partition the realization's events across compute nodes.
-	blocks, err := utils.GetBlocks(pm, a)
+	blocks, err := utils.GetBlocks(a)
 	if err != nil {
 		return err
 	}
@@ -199,13 +179,7 @@ func (frsst *FullSimulationSST) Compute(pm *cc.PluginManager) error {
 	if err != nil {
 		return err
 	}
-	//write results to data stores
-	if outputDataSource.StoreName == "store" {
-		return writeResultsToTileDB(pm, outputDataSource.StoreName, results, outputDataSource.Name) //update this to not referenceblock store, and also not hardcode the name to "storms"
-	} else {
-		return writeResultsToCSV(a.IOManager, outputDataSource, results)
-	}
-
+	return writeResultsToCSV(a.IOManager, outputDataSource, results)
 }
 
 // compute walks every block, and within each block every event number from
@@ -353,58 +327,4 @@ func compute(stormNames []string, calibrationEventNames []string, basinRootDir s
 		}
 	}
 	return results, nil
-}
-
-// writeResultsToTileDB writes results into the named TileDB store as an
-// event-store recordset, creating the dataset before writing.
-func writeResultsToTileDB(pm *cc.PluginManager, storeKey string, results FullSimulationResult, tableName string) error {
-	recordset, err := cc.NewEventStoreRecordset(pm, &results, storeKey, tableName)
-	if err != nil {
-		return err
-	}
-	err = recordset.Create()
-	if err != nil {
-		return err
-	}
-	return recordset.Write(&results)
-}
-
-// writeResultsToCSV serializes results to CSV with the header
-// event_number,storm_path,x,y,storm_type,storm_date,basin_path and delivers
-// them through the output data source: written to a local file for an "FS"
-// store (<root>/<default path>), or uploaded via the IO manager's Put for
-// object stores (e.g. S3).
-func writeResultsToCSV(iomanager cc.IOManager, ds cc.DataSource, results FullSimulationResult) error {
-
-	var sb strings.Builder
-
-	//Write the CSV header
-	sb.WriteString("event_number,storm_path,x,y,storm_type,storm_date,basin_path")
-
-	for _, r := range results {
-		sb.WriteString("\n")
-		sb.WriteString(fmt.Sprintf("%v,%v,%v,%v,%v,%v,%v", r.EventNumber, r.StormPath, r.X, r.Y, r.StormType, r.StormDate, r.BasinPath))
-	}
-
-	store, err := iomanager.GetStore(ds.StoreName)
-	if err != nil {
-		return err
-	}
-	writer := strings.NewReader(sb.String())
-	if store.StoreType == "FS" {
-		root := store.Parameters.GetStringOrFail("root")
-		if err != nil {
-			return err
-		}
-		path := ds.Paths["default"]
-		fullpath := fmt.Sprintf("%v/%v", root, path)
-		os.WriteFile(fullpath, []byte(sb.String()), 0600)
-		return nil
-	}
-
-	_, err = iomanager.Put(cc.PutOpInput{
-		SrcReader:         writer,
-		DataSourceOpInput: cc.DataSourceOpInput{DataSourceName: ds.Name, PathKey: "default"},
-	})
-	return err
 }

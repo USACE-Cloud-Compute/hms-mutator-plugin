@@ -7,7 +7,6 @@ import (
 )
 
 func TestRead_StormTypeDists(t *testing.T) {
-	//register tiledb
 	bytes, err := os.ReadFile("/workspaces/hms-mutator/exampledata/st1.csv")
 	if err != nil {
 		fmt.Println(err)

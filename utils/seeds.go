@@ -1,92 +1,104 @@
 package utils
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"slices"
 
 	"github.com/usace-cloud-compute/cc-go-sdk"
 )
 
-//@TODO revisit this and consider changing the interface/return types to avoid having empty close methods
-
-const (
-	seedsDatasourceName   string = "seeds"
-	seedDatasourceKey     string = "seed_datasource_key"
-	useTileDbStore        string = "use_tile_db"
-	seedSetName           string = "hms-mutator"
-	jsonDatasourcePathKey string = "default"
-)
-
-func GetSeeds(a cc.Action) ([]SeedSet, error) {
-
-	useTileDb := a.Attributes.GetBooleanOrDefault(useTileDbStore, false)
-	seedsKey := a.Attributes.GetStringOrFail(seedDatasourceKey)
-	seedInput, err := a.GetInputDataSource(seedsKey) //expecting this to be a tiledb dense array
-	if err != nil {
-		return nil, err
-	}
-
-	if useTileDb {
-		store, err := a.GetStore(seedInput.StoreName)
-		if err != nil {
-			return nil, err
-		}
-		seedReader := NewTileDbSeedReader(store, seedsDatasourceName, seedSetName)
-		return seedReader.Read()
-	} else {
-		store, err := a.GetStore(seedInput.StoreName)
-		if store.StoreType == "FS" {
-			//go direct to the files.
-			root := store.Parameters.GetStringOrFail("root")
-			inputdatasource, err := a.IOManager.GetInputDataSource(seedsDatasourceName)
-			if err != nil {
-				return nil, err
-			}
-			path := inputdatasource.Paths[jsonDatasourcePathKey]
-			data, err := os.ReadFile(fmt.Sprintf("%v/%v", root, path))
-			if err != nil {
-				return nil, err
-			}
-			reader := bytes.NewReader(data)
-			readCloser := io.NopCloser(reader)
-			seedReader := NewJsonSeedReader(readCloser)
-			defer seedReader.Close()
-
-			return seedReader.Read()
-		}
-		//use json
-		reader, err := a.GetReader(cc.DataSourceOpInput{
-			DataSourceName: seedsDatasourceName,
-			PathKey:        jsonDatasourcePathKey,
-		})
-		if err != nil {
-			return nil, err
-		}
-		seedReader := NewJsonSeedReader(reader)
-		defer seedReader.Close()
-
-		return seedReader.Read()
-	}
-}
+const seedSetName = "hms-mutator"
 
 // EventConfiguration is a simple structure to support consistency in cc plugins regarding the usage of seeds for natural variability and knowledge uncertainty and realization numbers for indexing
 type EventConfiguration struct {
-	Seeds map[string]SeedSet `json:"seeds" eventstore:"seeds"`
+	Seeds map[string]SeedSet `json:"seeds"`
 }
 type SeedSet struct {
-	EventSeed       int64 `json:"event_seed" eventstore:"event_seed"`
-	BlockSeed       int64 `json:"block_seed" eventstore:"block_seed"`
-	RealizationSeed int64 `json:"realization_seed" eventstore:"realization_seed"`
+	EventSeed       int64 `json:"event_seed"`
+	BlockSeed       int64 `json:"block_seed"`
+	RealizationSeed int64 `json:"realization_seed"`
 }
 
-// type SeedReader interface {
-// 	Read() ([]SeedSet, error)
-// 	Close()
-// }
+// SeedArrayStore supplies plugin column names and event-by-plugin seed arrays.
+type SeedArrayStore interface {
+	cc.MetadataStore
+	cc.MultiDimensionalArrayStore
+}
+
+// GetSeeds selects the reader from the configured store's capabilities.
+func GetSeeds(a cc.Action) ([]SeedSet, error) {
+	name := a.Attributes.GetStringOrFail("seed_datasource_key")
+	source, err := a.GetInputDataSource(name)
+	if err != nil {
+		return nil, err
+	}
+	store, err := a.GetStore(source.StoreName)
+	if err != nil {
+		return nil, err
+	}
+	if arrays, ok := store.Session.(SeedArrayStore); ok {
+		dataset := source.DataPaths["default"]
+		if dataset == "" {
+			dataset = "seeds"
+		}
+		return ReadSeedsFromArrayStore(arrays, dataset, seedSetName)
+	}
+	r, err := a.GetReader(cc.DataSourceOpInput{DataSourceName: name, PathKey: "default"})
+	if err != nil {
+		return nil, err
+	}
+	reader := NewJsonSeedReader(r)
+	defer reader.Close()
+	return reader.Read()
+}
+
+// ReadSeedsFromArrayStore reads the plugin column in the event order written by Seed Generator.
+func ReadSeedsFromArrayStore(store SeedArrayStore, dataset, plugin string) ([]SeedSet, error) {
+	var names []string
+	if err := store.GetMetadata("seed_columns", &names); err != nil {
+		return nil, fmt.Errorf("read seed_columns: %w", err)
+	}
+	column := slices.Index(names, plugin)
+	if column < 0 {
+		return nil, fmt.Errorf("missing %s in seed_columns", plugin)
+	}
+	attrs := []string{"realization_seed", "block_seed", "event_seed"}
+	result, err := store.GetArray(cc.GetArrayInput{DataPath: dataset, Attrs: attrs})
+	if err != nil {
+		return nil, fmt.Errorf("read seed array: %w", err)
+	}
+	// GetColumn indexes the backing slices directly. Check the layout before calling it.
+	if result == nil || len(result.Range) != 4 || len(result.Data) != len(attrs) {
+		return nil, fmt.Errorf("expected a two-dimensional seed array with three attributes")
+	}
+	rows := result.Range[1] - result.Range[0] + 1
+	cols := result.Range[3] - result.Range[2] + 1
+	if rows < 0 || cols != int64(len(names)) {
+		return nil, fmt.Errorf("seed array dimensions disagree with seed_columns")
+	}
+	var columns [3][]int64
+	for i, name := range attrs {
+		index := i
+		if len(result.Attrs) > 0 {
+			index = slices.Index(result.Attrs, name)
+		}
+		if index < 0 || index >= len(result.Data) {
+			return nil, fmt.Errorf("missing seed attribute %s", name)
+		}
+		values, ok := result.Data[index].([]int64)
+		if !ok || int64(len(values))%cols != 0 || int64(len(values))/cols != rows {
+			return nil, fmt.Errorf("invalid seed data for %s", name)
+		}
+		result.GetColumn(column, index, &columns[i])
+	}
+	seeds := make([]SeedSet, rows)
+	for i := range seeds {
+		seeds[i] = SeedSet{RealizationSeed: columns[0][i], BlockSeed: columns[1][i], EventSeed: columns[2][i]}
+	}
+	return seeds, nil
+}
 
 type JsonSeedReader struct {
 	reader io.ReadCloser
@@ -108,7 +120,7 @@ func (jsr *JsonSeedReader) Read() ([]SeedSet, error) {
 	for i, eventConfig := range eventConfigs {
 		hmsMutatorSet, ok := eventConfig.Seeds[seedSetName]
 		if !ok {
-			return nil, err
+			return nil, fmt.Errorf("missing %s seeds at index %d", seedSetName, i)
 		}
 		seedSet[i] = hmsMutatorSet
 	}
@@ -117,64 +129,4 @@ func (jsr *JsonSeedReader) Read() ([]SeedSet, error) {
 
 func (jsr *JsonSeedReader) Close() {
 	jsr.reader.Close()
-}
-
-type TileDbSeedReader struct {
-	store       *cc.DataStore
-	datasetName string
-	seedSetName string
-}
-
-func NewTileDbSeedReader(tiledbStore *cc.DataStore, datasetName string, seedSetName string) *TileDbSeedReader {
-	return &TileDbSeedReader{
-		store:       tiledbStore,
-		datasetName: datasetName,
-		seedSetName: seedSetName,
-	}
-}
-
-// seed list is a metadata record called "seed_columns" as a slice of string
-// seeds live in a dense array based on "seed_name" with two dimensions, columns being plugins (from the metadata list), rows being events.
-// array attributes are "realization_seed" as an int64 and "event_seed" as int64
-func (reader *TileDbSeedReader) Read() ([]SeedSet, error) {
-	seeds := make([]SeedSet, 0)
-
-	tdbms, ok := reader.store.Session.(cc.MetadataStore)
-	if !ok {
-		return seeds, fmt.Errorf("the store named %v does not implement metadata store", reader.store.Name)
-	}
-	seedNames := make([]string, 0)
-	err := tdbms.GetMetadata("seed_columns", &seedNames)
-	if err != nil {
-		return seeds, err
-	}
-	columnIndex := slices.Index(seedNames, reader.seedSetName)
-	if columnIndex == -1 {
-		return seeds, fmt.Errorf("the seed set name %v does not exist in the metadata store under seed_columns", reader.seedSetName)
-	}
-	//convert store to a dense array store
-	tdbmdas, ok := reader.store.Session.(cc.MultiDimensionalArrayStore)
-	if !ok {
-		return seeds, fmt.Errorf("the store named %v does not implement multidimensional array store", reader.store.Name)
-	}
-	getArrayInput := cc.GetArrayInput{
-		Attrs:    []string{"realization_seed", "block_seed", "event_seed"}, //does this have to be in the same order as it was written?
-		DataPath: reader.datasetName,
-		//BufferRange: []int64{0}, //how do i know how big of a buffer to input?
-		//SearchOrder: cc.ROWMAJOR,
-	}
-	result, err := tdbmdas.GetArray(getArrayInput)
-	if err != nil {
-		return seeds, err
-	}
-	eventSeeds := make([]int64, 0)
-	result.GetColumn(columnIndex, 2, &eventSeeds) //how do i know for certain attribute order?
-	blockSeeds := make([]int64, 0)
-	result.GetColumn(columnIndex, 1, &blockSeeds) //how do i know for certain attribute order?
-	realizationSeeds := make([]int64, 0)
-	result.GetColumn(columnIndex, 0, &realizationSeeds) //how do i know for certain attribute order?
-	for i, es := range eventSeeds {
-		seeds = append(seeds, SeedSet{EventSeed: es, BlockSeed: blockSeeds[i], RealizationSeed: realizationSeeds[i]})
-	}
-	return seeds, nil
 }
