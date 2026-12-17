@@ -1,0 +1,44 @@
+{
+  "stores": [{"name": "local", "store_type": "FS", "params": {"root": "/model"}}],
+  "inputs": [
+    {"name": "HMS Model", "store_name": "local", "paths": {"default": "inputs/spatial/sample.grid", "met": "inputs/spatial/sample.met"}},
+    {"name": "TranspositionRegion", "store_name": "local", "paths": {"default": "inputs/spatial/region.geojson"}},
+    {"name": "WatershedBoundary", "store_name": "local", "paths": {"default": "inputs/spatial/watershed.geojson"}},
+    {"name": "seeds", "store_name": "local", "paths": {"default": "inputs/event.json"}},
+    {"name": "Input_Basin_Directory", "store_name": "local", "paths": {"default": "inputs/basins"}},
+    {"name": "DSS Grid Cache", "store_name": "local", "paths": {"default": "inputs/spatial/"}}
+  ],
+  "outputs": [
+    {"name": "Output_Basin_Directory", "store_name": "local", "paths": {"default": "output"}},
+    {"name": "Storm DSS File", "store_name": "local", "paths": {"default": "output/Storm.dss"}},
+    {"name": "Grid File", "store_name": "local", "paths": {"default": "output/selected.grid"}},
+    {"name": "Met File", "store_name": "local", "paths": {"default": "output/selected.met"}}
+  ],
+  "actions": [
+    {
+      "name": "select_random_basin",
+      "type": "select_random_basin",
+      "attributes": {
+        "maxBasinId": 1,
+        "basinExtension": "basin",
+        "targetBasinFileName": "selected",
+        "controlExtension": "control",
+        "targetControlFileName": "selected",
+        "updateStartDateAndTime": "true",
+        "startDateAndTimeOffset": 3
+      }
+    },
+    {
+      "name": "single_stochastic_transposition",
+      "type": "single_stochastic_transposition",
+      "attributes": {
+        "transposition_domain_driver": "GeoJSON",
+        "watershed_domain_driver": "GeoJSON",
+        "bootstrap_catalog": "false",
+        "bootstrap_catalog_length": 1,
+        "normalize": "false",
+        "start_time_offset": 0
+      }
+    }
+  ]
+}

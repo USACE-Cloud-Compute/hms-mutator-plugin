@@ -1,0 +1,10 @@
+Meteorology: Example
+End:
+
+Precip Method Parameters: Gridded Precipitation
+     Precip Grid Name: original
+     Storm Center X-coordinate: 1
+     Storm Center Y-coordinate: 2
+     Time Shift Method: NORMALIZE
+     Time Shift: 0
+End:

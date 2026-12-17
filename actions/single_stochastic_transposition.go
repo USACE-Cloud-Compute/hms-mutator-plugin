@@ -13,6 +13,7 @@ var pluginName string = "hms-mutator"
 
 type SingleStochasticTransposition struct {
 	pm                       *cc.PluginManager
+	drivers                  utils.PolygonDrivers
 	gridFile                 hms.GridFile
 	metFile                  hms.Met
 	seedSet                  utils.SeedSet
@@ -25,9 +26,10 @@ type StochasticTranspositionResult struct {
 	StormName string
 }
 
-func InitSingleStochasticTransposition(pm *cc.PluginManager, gridFile hms.GridFile, metFile hms.Met, seedSet utils.SeedSet, tbytes []byte, wbytes []byte) SingleStochasticTransposition {
+func InitSingleStochasticTransposition(pm *cc.PluginManager, gridFile hms.GridFile, metFile hms.Met, seedSet utils.SeedSet, tbytes []byte, wbytes []byte, attrs cc.PayloadAttributes) SingleStochasticTransposition {
 	return SingleStochasticTransposition{
 		pm:                       pm,
+		drivers:                  utils.PolygonDriversFromAttributes(attrs),
 		gridFile:                 gridFile,
 		metFile:                  metFile,
 		seedSet:                  seedSet,
@@ -42,11 +44,12 @@ func (sst SingleStochasticTransposition) Compute(bootstrapCatalog bool, bootstra
 	var m hms.Met
 	var gfbytes []byte
 	var originalDssPath string
-	sim, err := transposition.InitTranspositionSimulation(sst.transpositionDomainBytes, sst.watershedBytes, sst.metFile, sst.gridFile)
+	sim, err := transposition.InitTranspositionSimulationWithDrivers(sst.transpositionDomainBytes, sst.watershedBytes, sst.metFile, sst.gridFile, sst.drivers)
 	if err != nil {
 		sst.pm.Logger.Error(err.Error())
 		return StochasticTranspositionResult{}, err
 	}
+	defer sim.Close()
 	//compute simulation for given seed set
 	m, ge, te, err = sim.Compute(sst.seedSet.EventSeed, sst.seedSet.RealizationSeed, bootstrapCatalog, bootstrapCatalogLength)
 	if err != nil {

@@ -1,0 +1,30 @@
+{
+  "stores": [{"name": "local", "store_type": "FS", "params": {"root": "/model"}}],
+  "inputs": [
+    {"name": "HMS Model", "store_name": "local", "paths": {"default": "inputs/spatial/sample.grid"}},
+    {"name": "TranspositionRegion", "store_name": "local", "paths": {"default": "inputs/spatial/region.geojson"}},
+    {"name": "WatershedBoundary", "store_name": "local", "paths": {"default": "inputs/spatial/watershed.geojson"}}
+  ],
+  "outputs": [
+    {"name": "Locations", "store_name": "local", "paths": {"default": "output/density"}}
+  ],
+  "actions": [
+    {
+      "name": "storm_typed_normal_density_locations",
+      "type": "storm_typed_normal_density_locations",
+      "attributes": {
+        "transposition_domain_driver": "GeoJSON",
+        "watershed_domain_driver": "GeoJSON",
+        "spacing": 1000,
+        "acceptance_threshold": 0,
+        "radius": 800,
+        "alpha": 0.05,
+        "count": 8,
+        "seed": 1234,
+        "stormTypes": [
+          "ST1"
+        ]
+      }
+    }
+  ]
+}

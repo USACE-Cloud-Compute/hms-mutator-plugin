@@ -111,7 +111,7 @@ func run(log *slog.Logger) error {
 				return errors.New("parse HMS met")
 			}
 
-			sst := actions.InitSingleStochasticTransposition(pm, gridFile, metFile, seedSet, transpositionDomainBytes, watershedDomainBytes)
+			sst := actions.InitSingleStochasticTransposition(pm, gridFile, metFile, seedSet, transpositionDomainBytes, watershedDomainBytes, a.Attributes)
 			bootstrapCatalogString := a.Attributes.GetStringOrDefault("bootstrap_catalog", "false")
 			bootstrapCatalog, err := strconv.ParseBool(bootstrapCatalogString)
 			if err != nil {
@@ -181,6 +181,7 @@ func run(log *slog.Logger) error {
 			if err != nil {
 				return errors.New("could not initialize stratified locations for this payload")
 			}
+			defer sla.Close()
 			output, err := sla.Compute()
 			//put the output
 
@@ -229,6 +230,7 @@ func run(log *slog.Logger) error {
 			if err != nil {
 				return errors.New("could not initialize valid stratified locations for this payload")
 			}
+			defer sla.Close()
 			//inputSource, err := pm.GetInputDataSource("Cumulative Grids")
 			outputDataSource, err := a.GetOutputDataSource("ValidLocations")
 			if err != nil {
@@ -283,6 +285,7 @@ func run(log *slog.Logger) error {
 			if err != nil {
 				return errors.New("could not initialize locations for this payload")
 			}
+			defer sla.Close()
 			err = sla.DetermineStormTypeNormalDensityKernelLocations(a.IOManager) //sla.DetermineValidLocations(inputSource) //update to be based on output location?
 			if err != nil {
 				return errors.New("could not compute locations for this payload")
@@ -309,6 +312,7 @@ func run(log *slog.Logger) error {
 			if err != nil {
 				return errors.New("could not initialize locations for this payload")
 			}
+			defer sla.Close()
 			err = sla.DetermineNormalDensityKernelLocations(a.IOManager) //sla.DetermineValidLocations(inputSource) //update to be based on output location?
 			if err != nil {
 				return errors.New("could not compute locations for this payload")

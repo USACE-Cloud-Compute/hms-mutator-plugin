@@ -7,3 +7,9 @@ examples/.env-mnt text eol=lf
 # Simulation input parsers split on CRLF. The CSV writer emits LF.
 examples/inputs/simulation/**/*.csv text eol=crlf
 testdata/golden/*.csv text eol=lf
+examples/inputs/spatial/*.met text eol=crlf
+examples/inputs/spatial/*.grid text eol=crlf
+examples/inputs/spatial/*.dss -text
+testdata/golden/spatial/*.grid text eol=crlf
+testdata/golden/spatial/*.met text eol=crlf
+testdata/golden/spatial/*.csv text eol=crlf

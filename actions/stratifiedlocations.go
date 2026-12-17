@@ -19,10 +19,9 @@ import (
 //it will also prepare grid files for each storm in the storm catalog and store them in distinct output locations by storm name
 
 type StratifiedCompute struct {
-	Spacing                  float64
-	GridFile                 hms.GridFile
-	TranspositionPolygon     gdal.DataSource //ideally this would be the buffered transposition domain to represent valid transposition locations.
-	StudyAreaPolygon         gdal.DataSource
+	Spacing  float64
+	GridFile hms.GridFile
+	*utils.PolygonSources
 	AcceptanceDepthThreshold float64
 }
 type StratifiedComputeResult struct {
@@ -44,31 +43,23 @@ const COORDFILE = "locations.csv"
 
 func InitStratifiedCompute(a cc.Action, gridfile hms.GridFile, polygonBytes []byte, watershedbytes []byte) (StratifiedCompute, error) {
 
-	//ensure path is local
-	fileName := "transpositionpolygon.gpkg"
-	filePath := fmt.Sprintf("%v%v", LOCALDIR, fileName)
-	err := utils.WriteLocalBytes(polygonBytes, LOCALDIR, filePath)
+	sources, err := utils.OpenPolygons(polygonBytes, watershedbytes, utils.PolygonDriversFromAttributes(a.Attributes))
 	if err != nil {
 		return StratifiedCompute{}, err
 	}
-	wfileName := "watershedpolygon.gpkg"
-	wfilePath := fmt.Sprintf("%v%v", LOCALDIR, wfileName)
-	err = utils.WriteLocalBytes(watershedbytes, LOCALDIR, wfilePath)
-	if err != nil {
-		return StratifiedCompute{}, err
-	}
-	tds := gdal.OpenDataSource(filePath, 0)  //defer disposing the datasource and layers.
-	wds := gdal.OpenDataSource(wfilePath, 0) //defer disposing the datasource and layers.
 	spacing := a.Attributes.GetFloatOrFail("spacing")
 	acceptance_threshold := a.Attributes.GetFloatOrFail("acceptance_threshold")
-	return StratifiedCompute{Spacing: spacing, GridFile: gridfile, TranspositionPolygon: tds, StudyAreaPolygon: wds, AcceptanceDepthThreshold: acceptance_threshold}, nil
+	return StratifiedCompute{Spacing: spacing, GridFile: gridfile, PolygonSources: sources, AcceptanceDepthThreshold: acceptance_threshold}, nil
 }
 func (sc StratifiedCompute) Compute() (StratifiedComputeResult, error) {
 	centers, err := sc.generateStormCenters() //still need to upload storm centers to the proper output location specified by the plugin manager.
 	if err != nil {
 		return StratifiedComputeResult{}, err
 	}
-	centers.Write(LOCALDIR, COORDFILE)
+	// Keep the extra local copy for existing GeoPackage jobs.
+	if sc.TranspositionPolygon.Driver().Name() == "GPKG" {
+		centers.Write(LOCALDIR, COORDFILE)
+	}
 	//generate grid files?
 	gridFileMap, err := sc.generateGridFiles()
 	if err != nil {
@@ -171,8 +162,6 @@ func (sc StratifiedCompute) DetermineValidLocations(inputRoot cc.DataSource) (Va
 	return computeResult, nil
 }
 
-var sem = make(chan int, 7)
-
 func (sc StratifiedCompute) DetermineValidLocationsQuickly(iomanager cc.IOManager) (ValidLocationsComputeResult, error) {
 	var computeResult ValidLocationsComputeResult
 	outputDataSource, err := iomanager.GetOutputDataSource("ValidLocations")
@@ -187,18 +176,23 @@ func (sc StratifiedCompute) DetermineValidLocationsQuickly(iomanager cc.IOManage
 	if err != nil {
 		return computeResult, err
 	}
-	trp := sc.TranspositionPolygon.LayerByIndex(0).Feature(1)
-	//fmt.Println(trp.Geometry().GeometryCount())
-	//fmt.Println(trp.Geometry().Area())
-	sap := sc.StudyAreaPolygon.LayerByIndex(0).NextFeature()
+	trp, err := regionFeature(sc.TranspositionPolygon.LayerByIndex(0))
+	if err != nil {
+		return computeResult, err
+	}
+	defer trp.Destroy()
+	watershedLayer := sc.StudyAreaPolygon.LayerByIndex(0)
+	watershedLayer.ResetReading()
+	sap := watershedLayer.NextFeature()
+	if sap == nil {
+		return computeResult, errors.New("missing watershed boundary")
+	}
 	defer sap.Destroy()
 	if sap.Geometry().Type() != 3 {
 		fmt.Println(sap.Geometry().Type())
 		return computeResult, errors.New("watershed boundary geometry not a simple polygon")
 	}
-	if sap.IsNull() {
-		fmt.Println("im null...")
-	}
+	sem := make(chan int, 7)
 
 	ref := gdal.CreateSpatialReference("")
 	ref.FromEPSG(5070)
@@ -307,7 +301,11 @@ func (sc StratifiedCompute) DetermineStormTypeNormalDensityKernelLocations(ioman
 	}
 	validlocationsroot := outputDataSource.Paths["default"]
 	layer := sc.TranspositionPolygon.LayerByIndex(0)
-	polygon := layer.Feature(1)
+	polygon, err := regionFeature(layer)
+	if err != nil {
+		return err
+	}
+	defer polygon.Destroy()
 
 	radius := iomanager.Attributes.GetFloatOrFail("radius")              //50000 //50km
 	alpha := iomanager.Attributes.GetFloatOrFail("alpha")                //.05    //.05,.95 ci
@@ -351,7 +349,11 @@ func (sc StratifiedCompute) DetermineNormalDensityKernelLocations(iomanager cc.I
 	}
 	validlocationsroot := outputDataSource.Paths["default"]
 	layer := sc.TranspositionPolygon.LayerByIndex(0)
-	polygon := layer.Feature(1)
+	polygon, err := regionFeature(layer)
+	if err != nil {
+		return err
+	}
+	defer polygon.Destroy()
 
 	radius := iomanager.Attributes.GetFloatOrFail("radius") //50000 //50km
 	alpha := iomanager.Attributes.GetFloatOrFail("alpha")   //.05    //.05,.95 ci
@@ -381,6 +383,29 @@ func (sc StratifiedCompute) generateStormCenters() (utils.CoordinateList, error)
 	return generateUniformPointList(sc.TranspositionPolygon, sc.Spacing)
 
 }
+
+// Prefer FID 1 for existing models. A single GeoJSON feature often has FID 0.
+func regionFeature(layer gdal.Layer) (gdal.Feature, error) {
+	feature := layer.Feature(1)
+	if feature.IsNull() {
+		count, ok := layer.FeatureCount(true)
+		if ok && count == 1 {
+			layer.ResetReading()
+			if first := layer.NextFeature(); first != nil {
+				feature = *first
+			}
+		}
+	}
+	if feature.IsNull() {
+		return feature, errors.New("missing transposition region feature")
+	}
+	if feature.Geometry().IsNull() || feature.Geometry().IsEmpty() || feature.Geometry().Dimension() != 2 {
+		feature.Destroy()
+		return gdal.Feature{}, errors.New("missing transposition region geometry")
+	}
+	return feature, nil
+}
+
 func generateUniformPointList(ds gdal.DataSource, spacing float64) (utils.CoordinateList, error) {
 	fmt.Printf("determining potential placements\n")
 	coordinates := utils.CoordinateList{Coordinates: make([]utils.Coordinate, 0)}
@@ -388,8 +413,11 @@ func generateUniformPointList(ds gdal.DataSource, spacing float64) (utils.Coordi
 	ref := layer.SpatialReference()
 	//fmt.Println("features:")
 	//fmt.Println(layer.FeatureCount(true))
-	polygon := layer.Feature(1)
-	//defer polygon.Destroy()
+	polygon, err := regionFeature(layer)
+	if err != nil {
+		return coordinates, err
+	}
+	defer polygon.Destroy()
 	envelope, err := layer.Extent(true)
 	if err != nil {
 		return coordinates, err
@@ -424,7 +452,9 @@ func generateUniformPointList(ds gdal.DataSource, spacing float64) (utils.Coordi
 			if err != nil {
 				return coordinates, err
 			}
-			if polygon.Geometry().Contains(location) {
+			inside := polygon.Geometry().Contains(location)
+			location.Destroy()
+			if inside {
 				//record the location.
 				//fmt.Printf("%v,%v\n", location.X(0), location.Y(0))
 				coordinates.Coordinates = append(coordinates.Coordinates, utils.Coordinate{X: currentXval, Y: currentYval})

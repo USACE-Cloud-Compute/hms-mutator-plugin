@@ -5,6 +5,7 @@ import (
 	"math/rand"
 
 	"github.com/usace-cloud-compute/hms-mutator/hms"
+	"github.com/usace-cloud-compute/hms-mutator/utils"
 )
 
 type TranspositionSimulation struct {
@@ -13,21 +14,23 @@ type TranspositionSimulation struct {
 	gridFile           hms.GridFile
 }
 
-func InitTranspositionSimulation(trgpkgRI []byte, wbgpkgRI []byte, metFile hms.Met, gridFile hms.GridFile) (TranspositionSimulation, error) {
-	s := TranspositionSimulation{
-		transpositionModel: Model{},
-		metModel:           metFile,
-		gridFile:           gridFile,
-	}
-	//initialize transposition region
-	t, err := InitModel(trgpkgRI, wbgpkgRI) //TODO fix this.
-	if err != nil {
-		return s, err
-	}
-	s.transpositionModel = t
-	return s, nil
-
+// InitTranspositionSimulation retains the GeoPackage defaults for existing callers.
+func InitTranspositionSimulation(region, watershed []byte, metFile hms.Met, gridFile hms.GridFile) (TranspositionSimulation, error) {
+	return InitTranspositionSimulationWithDrivers(region, watershed, metFile, gridFile, utils.PolygonDriversFromAttributes(nil))
 }
+
+// InitTranspositionSimulationWithDrivers opens each input with its configured OGR driver.
+func InitTranspositionSimulationWithDrivers(region, watershed []byte, metFile hms.Met, gridFile hms.GridFile, drivers utils.PolygonDrivers) (TranspositionSimulation, error) {
+	model, err := initModel(region, watershed, drivers)
+	if err != nil {
+		return TranspositionSimulation{}, err
+	}
+	return TranspositionSimulation{transpositionModel: model, metModel: metFile, gridFile: gridFile}, nil
+}
+
+// Close releases the polygon data sources.
+func (s *TranspositionSimulation) Close() { s.transpositionModel.Close() }
+
 func (s *TranspositionSimulation) Compute(eventSeed int64, realizationSeed int64, bootstrapCatalog bool, bootstrapCatalogLength int) (hms.Met, hms.PrecipGridEvent, hms.TempGridEvent, error) {
 	nvrng := rand.New(rand.NewSource(eventSeed))
 	stormSeed := nvrng.Int63()
