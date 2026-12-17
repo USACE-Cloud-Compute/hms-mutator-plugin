@@ -245,7 +245,7 @@ func run(log *slog.Logger) error {
 
 			outputDataSource.Paths["default"] = fmt.Sprintf("%v/%v.csv", root, "AllStormsAllLocations")
 			outbytes := make([]byte, 0)
-			outbytes = append(outbytes, "StormName,X,Y,IsValid"...)
+			outbytes = append(outbytes, "StormName,X,Y,IsValid\n"...)
 			//create random list of ints
 			indexes := make([]int, len(output.AllStormsAllLocations))
 			rand := rand.New(rand.NewSource(945631))

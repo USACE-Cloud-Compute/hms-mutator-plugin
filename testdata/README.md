@@ -92,8 +92,8 @@ candidate outputs in `examples/output/`. Never write generated files into
   The accepted X values are -500, 500 and 1500, in that order. Rows descend
   from 1500 to -500. A shifted watershed fits only when both absolute
   offsets are at most 1400 m. This leaves four rows in the per-storm CSV.
-  The aggregate summary currently retains only the last candidate per storm
-  and joins its header to the first row. Check storm presence only there.
+  The aggregate summary has a separate header and currently retains only
+  the last candidate per storm. Check storm presence only there.
 - The event seed 42 supplies the second Int63 draw to the transposition RNG.
   The first proposed center fails the watershed check. The second is accepted.
   Check six-decimal HMS text, the normalized DSS path and the one-hour
