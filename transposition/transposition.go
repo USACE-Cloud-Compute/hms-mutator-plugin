@@ -18,10 +18,6 @@ type Model struct {
 
 	*utils.PolygonSources
 }
-type ModelResult struct {
-	X float64
-	Y float64
-}
 
 func InitModel(transpositionRegion []byte, watershedBoundary []byte) (Model, error) {
 	return initModel(transpositionRegion, watershedBoundary, utils.PolygonDriversFromAttributes(nil))

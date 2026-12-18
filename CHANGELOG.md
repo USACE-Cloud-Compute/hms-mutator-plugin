@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Removed
+
+- Remove the legacy MinIO sample, planning notes, unused MCA and realization CSV APIs, and unused grid, control and transposition helpers.
+- Remove the unused `StormMap` field from `ValidLocationsComputeResult` and stop printing storm centers in `DetermineValidLocationsQuickly`. Both methods still return `AllStormsAllLocations`.
+
 ### Added
 
 - Document release checks for jobs upgrading from v1.0.4, including filesystem configuration, TileDB dependencies, image tags and Linux output permissions.

@@ -8,7 +8,6 @@ import (
 	"strings"
 )
 
-var GridManagerKeyword string = "Grid Manager: "
 var GridStartKeyword string = "Grid: "
 var GridEndKeyword string = "End:"
 var GridTypeKeyword string = "     Grid Type: "
@@ -132,15 +131,6 @@ func ReadGrid(gridResource []byte) (GridFile, error) {
 					if foundX && foundY {
 						precipGrid.Lines = precipGridLines
 						precipgrids = append(precipgrids, precipGrid)
-					} else {
-						/*plugin.Log(plugin.Message{
-							Status:    plugin.COMPUTING,
-							Progress:  10,
-							Level:     plugin.INFO,
-							Message:   fmt.Sprintf("found grid %v but found no x and y center not adding grid to grid list\r\n", precipGrid.Name),
-							Sender:    "hms-mutator",
-							PayloadId: "unknown payload id",
-						})*/
 					}
 
 				} else if isTempGrid {
@@ -176,9 +166,6 @@ func (gf *GridFile) Bootstrap(knowledgeUncertaintySeed int64, resultingCatalogLe
 		updatedList[i] = gf.Events[idx] //sample with replacement.
 	}
 	gf.Events = updatedList //replace dataset with bootstrap.
-	//for _, e := range updatedList {
-	//	fmt.Println(e.Name)
-	//}
 	return nil
 }
 func (gf GridFile) SelectEvent(naturalVariabilitySeed int64) (PrecipGridEvent, TempGridEvent, error) {
@@ -193,10 +180,6 @@ func (gf GridFile) SelectEvent(naturalVariabilitySeed int64) (PrecipGridEvent, T
 		}
 	}
 	return pge, TempGridEvent{}, nil
-}
-func (gf GridFile) SelectEventByIndex(idx int64) (PrecipGridEvent, error) {
-	//provide the indexed event
-	return gf.Events[idx-1], nil
 }
 func (pge *PrecipGridEvent) OriginalDSSFile() (string, error) {
 	for _, l := range pge.Lines {
@@ -241,14 +224,7 @@ func (gf GridFile) ToBytes(precipEvent PrecipGridEvent, tempEvent TempGridEvent)
 		b = append(b, l...)
 		b = append(b, "\r\n"...)
 	}
-	if tempEvent.Name == "" {
-		//gridName := precipEvent.Name
-		//gridNameSansAORC := strings.Trim(gridName, "AORC ")
-		//gridNameSansAORC = strings.ReplaceAll(gridNameSansAORC, " ", "_")
-		//gridNameSansAORC = strings.ReplaceAll(gridNameSansAORC, "-", "")
-		//tempMonkeyPatch := fmt.Sprintf("Grid: %v\n     Grid Type: Temperature\n     Last Modified Date: 9 August 2022\n     Last Modified Time: 17:14:25\n     Reference Height Units: Meters\n     Reference Height: 10.0\n     Data Source Type: External DSS\n     Variant: Variant-1\n       Last Variant Modified Date: 9 August 2022\n       Last Variant Modified Time: 17:14:25\n       Default Variant: Yes\n       DSS File Name: data/Storm.dss\n       DSS Pathname: /SHG2K/KANAWHA/TEMPERATURE///AORC/\n     End Variant: Variant-1\n     Use Lookup Table: No\nEnd:\n", gridName)
-		//b = append(b, tempMonkeyPatch...)
-	} else {
+	if tempEvent.Name != "" {
 		for _, l := range tempEvent.Lines {
 			b = append(b, l...)
 			b = append(b, "\r\n"...)

@@ -30,7 +30,6 @@ type StratifiedComputeResult struct {
 }
 type ValidLocationsComputeResult struct {
 	AllStormsAllLocations []LocationInfo
-	StormMap              map[string]utils.CoordinateList
 }
 type LocationInfo struct {
 	StormName  string
@@ -74,7 +73,6 @@ func (sc StratifiedCompute) Compute() (StratifiedComputeResult, error) {
 func (sc StratifiedCompute) DetermineValidLocations(inputRoot cc.DataSource) (ValidLocationsComputeResult, error) {
 	var computeResult ValidLocationsComputeResult
 	allStormsAllLocations := make([]LocationInfo, 0)
-	validLocationMap := make(map[string]utils.CoordinateList, 0)
 	//generate of candidate storm centers.
 	candidateStormCenters, err := sc.generateStormCenters()
 	if err != nil {
@@ -94,8 +92,6 @@ func (sc StratifiedCompute) DetermineValidLocations(inputRoot cc.DataSource) (Va
 	//loop through the storms in the grid file(in order for simplicity)
 	stormcenterbytes := make([]byte, 0)
 	for _, storm := range sc.GridFile.Events {
-		//create a validlocation coordinate list.
-		validLocations := utils.CoordinateList{Coordinates: make([]utils.Coordinate, 0)}
 		//determine the center of the storm.
 
 		stormCenter, err := gdal.CreateFromWKT(fmt.Sprintf("Point (%v %v)\n", storm.CenterX, storm.CenterY), ref)
@@ -149,14 +145,11 @@ func (sc StratifiedCompute) DetermineValidLocations(inputRoot cc.DataSource) (Va
 			}
 			if hasPrecipitation && !hasNull {
 				locationInfo.IsValid = true
-				validLocations.Coordinates = append(validLocations.Coordinates, candidate)
 			}
 			allStormsAllLocations = append(allStormsAllLocations, locationInfo)
 			//next cell center
 		} //next transposition location
-		validLocationMap[fmt.Sprintf("%v.csv", startDate)] = validLocations
 	} //next storm
-	computeResult.StormMap = validLocationMap
 	computeResult.AllStormsAllLocations = allStormsAllLocations
 	fmt.Println(string(stormcenterbytes))
 	return computeResult, nil
@@ -169,7 +162,6 @@ func (sc StratifiedCompute) DetermineValidLocationsQuickly(iomanager cc.IOManage
 		return computeResult, errors.New("could not put valid stratified locations for this payload")
 	}
 	validlocationsroot := outputDataSource.Paths["default"]
-	validLocationMap := make(map[string]utils.CoordinateList, 0)
 	//generate of candidate storm centers.
 	candidateStormCenters, err := sc.generateStormCenters()
 	if err != nil {
@@ -201,9 +193,6 @@ func (sc StratifiedCompute) DetermineValidLocationsQuickly(iomanager cc.IOManage
 	//could be a go routine at this level @TODO: parallelize this code
 	//loop through the storms in the grid file(in order for simplicity)
 
-	stormcenterbytes := make([]byte, 0)
-	names := make([]string, len(sc.GridFile.Events))
-	locationsslice := make([]utils.CoordinateList, len(sc.GridFile.Events))
 	for i := 0; i < len(sc.GridFile.Events); i++ { //num, storm := range sc.GridFile.Events {
 		sem <- 1
 		go func(num int) error {
@@ -221,12 +210,8 @@ func (sc StratifiedCompute) DetermineValidLocationsQuickly(iomanager cc.IOManage
 			}
 
 			stormCoord := utils.Coordinate{X: stormCenter.X(0), Y: stormCenter.Y(0)}
-			stormcenterbytes = append(stormcenterbytes, fmt.Sprintf("%v,%v,%v\n", storm.Name, stormCoord.X, stormCoord.Y)...)
-			//fmt.Print(string(stormcenterbytes))
-			//fmt.Println(time.Now())
 			//loop through each point in the candidate storm centers
 			for candidateIndex, candidate := range candidateStormCenters.Coordinates {
-				//fmt.Println(i)
 				locationInfo := LocationInfo{
 					StormName:  storm.Name,
 					Coordinate: candidate,
@@ -268,16 +253,12 @@ func (sc StratifiedCompute) DetermineValidLocationsQuickly(iomanager cc.IOManage
 			} //next transposition location
 			fmt.Printf("found %v valid placements for storm %v\n", len(validLocations.Coordinates), storm.Name)
 			name := fmt.Sprintf("%v.csv", storm.Name)
-			//validLocationMap[name] = validLocations
-			names[num] = name
-			locationsslice[num] = validLocations
 			outputDataSource.Paths["default"] = fmt.Sprintf("%v/%v", validlocationsroot, name)
 			err = utils.PutFile(validLocations.ToBytes(), iomanager, outputDataSource, "default")
 			if err != nil {
 				<-sem
 				return err
 			}
-			//end := time.Now()
 			dur := time.Since(start)
 			fmt.Printf("%v took %v seconds\n", name, dur.Seconds())
 			<-sem
@@ -287,12 +268,7 @@ func (sc StratifiedCompute) DetermineValidLocationsQuickly(iomanager cc.IOManage
 	for i := 0; i < cap(sem); i++ {
 		sem <- i
 	}
-	for i, n := range names {
-		validLocationMap[n] = locationsslice[i]
-	}
-	computeResult.StormMap = validLocationMap
 	computeResult.AllStormsAllLocations = allStormsAllLocations
-	fmt.Println(string(stormcenterbytes))
 	return computeResult, nil
 }
 func (sc StratifiedCompute) DetermineStormTypeNormalDensityKernelLocations(iomanager cc.IOManager) error {
@@ -339,7 +315,6 @@ func (sc StratifiedCompute) DetermineStormTypeNormalDensityKernelLocations(ioman
 		if err != nil {
 			return err
 		}
-		//return err
 	}
 	return err
 }
@@ -466,10 +441,6 @@ func generateUniformPointList(ds gdal.DataSource, spacing float64) (utils.Coordi
 	}
 	fmt.Printf("determined %v potential placements\n", len(coordinates.Coordinates))
 	return coordinates, err
-}
-func wrieStormCenters(coordinates utils.CoordinateList) error {
-	//write out coordinates.
-	return coordinates.Write(LOCALDIR, COORDFILE)
 }
 
 func (sc StratifiedCompute) generateGridFiles() (map[string][]byte, error) {

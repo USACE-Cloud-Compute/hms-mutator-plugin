@@ -13,7 +13,6 @@ var PrecipEndKeyword string = "End:"
 var TempStartKeyword string = "Air Temperature Method Parameters:"
 var TempEndKeyword string = "End:"
 var PrecipGridNameKeyword string = "     Precip Grid Name: "
-var TempGridNameKeyword string = "     Temperature Grid Name: "
 var StormCenterXKeyword string = "     Storm Center X-coordinate: "
 var StormCenterYKeyword string = "     Storm Center Y-coordinate: "
 var TimeShiftKeyword string = "     Time Shift: " //in minutes Negative is FORWARD.
@@ -131,11 +130,6 @@ func (m *Met) UpdateStormName(stormName string) error {
 			m.PrecipMethodParameters.lines[idx] = fmt.Sprintf("%v%v", PrecipGridNameKeyword, stormName)
 		}
 	}
-	/*for idx, l := range m.tempmethod.lines {
-		if strings.Contains(l, TempGridNameKeyword) {
-			m.tempmethod.lines[idx] = fmt.Sprintf("%v%v", TempGridNameKeyword, stormName)
-		}
-	}*/
 	return nil
 }
 func (m *Met) UpdatePrecipTimeShift(normalize bool, controlStartTime time.Time, gridStartTime time.Time, userSpecifiedAdditionalTime int) error {
@@ -204,50 +198,6 @@ func (m *Met) UpdateTempTimeShift(normalize bool, controlStartTime time.Time, gr
 	}
 	return nil
 }
-
-/*
-	func (m *Met) UpdateTimeShift(timeShift string) error {
-		foundTimeShift := false
-		foundTimeShiftMethod := false
-		for idx, l := range m.PrecipMethodParameters.lines {
-			if strings.Contains(l, TimeShiftKeyword) {
-				foundTimeShift = true
-				m.PrecipMethodParameters.lines[idx] = fmt.Sprintf("%v%v", TimeShiftKeyword, timeShift)
-			} else {
-				if strings.Contains(l, TimeShiftMethodKeyword) {
-					m.PrecipMethodParameters.lines[idx] = fmt.Sprintf("%v%v", TimeShiftMethodKeyword, "NORMALIZE")
-					foundTimeShiftMethod = true
-				}
-			}
-		}
-		if !foundTimeShift {
-			m.PrecipMethodParameters.lines = append(m.PrecipMethodParameters.lines, fmt.Sprintf("%v%v", TimeShiftKeyword, timeShift))
-		}
-		if !foundTimeShiftMethod {
-			m.PrecipMethodParameters.lines = append(m.PrecipMethodParameters.lines, fmt.Sprintf("%v%v", TimeShiftMethodKeyword, "NORMALIZE"))
-		}
-		foundTimeShift = false
-		foundTimeShiftMethod = false
-		for idx, l := range m.tempmethod.lines {
-			if strings.Contains(l, TimeShiftKeyword) {
-				foundTimeShift = true
-				m.tempmethod.lines[idx] = fmt.Sprintf("%v%v", TimeShiftKeyword, timeShift)
-			} else {
-				if strings.Contains(l, TimeShiftMethodKeyword) {
-					m.tempmethod.lines[idx] = fmt.Sprintf("%v%v", TimeShiftMethodKeyword, "NORMALIZE")
-					foundTimeShiftMethod = true
-				}
-			}
-		}
-		if !foundTimeShift {
-			m.tempmethod.lines = append(m.tempmethod.lines, fmt.Sprintf("%v%v", TimeShiftKeyword, timeShift))
-		}
-		if !foundTimeShiftMethod {
-			m.tempmethod.lines = append(m.tempmethod.lines, fmt.Sprintf("%v%v", TimeShiftMethodKeyword, "NORMALIZE"))
-		}
-		return nil
-	}
-*/
 func (m Met) WriteBytes() ([]byte, error) {
 	//write a met model.
 	filestring := m.metString
@@ -265,31 +215,3 @@ func (m Met) WriteBytes() ([]byte, error) {
 	bytes := []byte(filestring)
 	return bytes, nil
 }
-
-/*
-Meteorology: 2011-07-26 event transpose
-     Last Modified Date: 12 July 2022
-     Last Modified Time: 15:14:18
-     Version: 4.11
-     Unit System: English
-     Set Missing Data to Default: Yes
-     Precipitation Method: Gridded Precipitation
-     Air Temperature Method: None
-     Atmospheric Pressure Method: None
-     Dew Point Method: None
-     Wind Speed Method: None
-     Shortwave Radiation Method: None
-     Longwave Radiation Method: None
-     Snowmelt Method: None
-     Evapotranspiration Method: No Evapotranspiration
-End:
-
-Precip Method Parameters: Gridded Precipitation
-     Last Modified Date: 12 August 2022
-     Last Modified Time: 18:48:30
-     Precip Grid Name: 2011-07-26 event
-     Storm Center X-coordinate: 361986
-     Storm Center Y-coordinate: 2016990
-	 Time Shift: -60
-End:
-*/

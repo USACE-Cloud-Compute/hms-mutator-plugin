@@ -9,8 +9,6 @@ import (
 	"github.com/usace-cloud-compute/hms-mutator/utils"
 )
 
-var pluginName string = "hms-mutator"
-
 type SingleStochasticTransposition struct {
 	pm                       *cc.PluginManager
 	drivers                  utils.PolygonDrivers
