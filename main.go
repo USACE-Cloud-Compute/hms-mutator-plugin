@@ -21,8 +21,6 @@ import (
 
 var pluginName string = "hms-mutator"
 
-const WORKING_DIRECTORY string = "/data"
-
 var (
 	version = "dev"
 	commit  = "unknown"
@@ -147,15 +145,15 @@ func run(log *slog.Logger) error {
 			if err != nil {
 				return errors.New("could not find storm")
 			}
-			err = putOutputBytes(dssBytes, "Storm DSS File", payload, pm)
+			err = putOutputBytes(dssBytes, "Storm DSS File", pm)
 			if err != nil {
 				return errors.New("could not put storm")
 			}
-			err = putOutputBytes(output.GridBytes, "Grid File", payload, pm)
+			err = putOutputBytes(output.GridBytes, "Grid File", pm)
 			if err != nil {
 				return errors.New("could not put grid file")
 			}
-			err = putOutputBytes(output.MetBytes, "Met File", payload, pm)
+			err = putOutputBytes(output.MetBytes, "Met File", pm)
 			if err != nil {
 				return errors.New("could not put met file")
 			}
@@ -231,14 +229,13 @@ func run(log *slog.Logger) error {
 				return errors.New("could not initialize valid stratified locations for this payload")
 			}
 			defer sla.Close()
-			//inputSource, err := pm.GetInputDataSource("Cumulative Grids")
 			outputDataSource, err := a.GetOutputDataSource("ValidLocations")
 			if err != nil {
 				return errors.New("could not put valid stratified locations for this payload")
 
 			}
 			root := outputDataSource.Paths["default"]
-			output, err := sla.DetermineValidLocationsQuickly(pm.IOManager) //sla.DetermineValidLocations(inputSource) //update to be based on output location?
+			output, err := sla.DetermineValidLocationsQuickly(pm.IOManager)
 			if err != nil {
 				return errors.New("could not compute valid stratified locations for this payload")
 			}
@@ -286,7 +283,7 @@ func run(log *slog.Logger) error {
 				return errors.New("could not initialize locations for this payload")
 			}
 			defer sla.Close()
-			err = sla.DetermineStormTypeNormalDensityKernelLocations(a.IOManager) //sla.DetermineValidLocations(inputSource) //update to be based on output location?
+			err = sla.DetermineStormTypeNormalDensityKernelLocations(a.IOManager)
 			if err != nil {
 				return errors.New("could not compute locations for this payload")
 			}
@@ -313,7 +310,7 @@ func run(log *slog.Logger) error {
 				return errors.New("could not initialize locations for this payload")
 			}
 			defer sla.Close()
-			err = sla.DetermineNormalDensityKernelLocations(a.IOManager) //sla.DetermineValidLocations(inputSource) //update to be based on output location?
+			err = sla.DetermineNormalDensityKernelLocations(a.IOManager)
 			if err != nil {
 				return errors.New("could not compute locations for this payload")
 			}
@@ -337,7 +334,6 @@ func getInputBytes(keyword string, extension string, payload cc.Payload, pm *cc.
 			has := false
 			if extension != "" {
 				for i, Path := range input.Paths {
-					//index, _ := strconv.Atoi(i)
 					if strings.Contains(Path, extension) {
 						index = i
 						has = true
@@ -356,7 +352,7 @@ func getInputBytes(keyword string, extension string, payload cc.Payload, pm *cc.
 	}
 	return returnBytes, errors.New("could not find keyword " + keyword)
 }
-func putOutputBytes(data []byte, keyword string, payload cc.Payload, pm *cc.PluginManager) error {
+func putOutputBytes(data []byte, keyword string, pm *cc.PluginManager) error {
 	output, err := pm.GetOutputDataSource(keyword)
 	if err != nil {
 		return err

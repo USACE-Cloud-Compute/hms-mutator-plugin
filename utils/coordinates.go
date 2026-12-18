@@ -89,7 +89,6 @@ func ReadFishNets(iomanager cc.IOManager, storeKey string, filePaths []string, f
 		return FishNetMap, err
 	}
 	if store.StoreType == "FS" {
-		//root := store.Parameters.GetStringOrFail("root")
 
 		names := make([]string, len(filePaths))
 		coordinates := make([]CoordinateList, len(filePaths))
@@ -101,7 +100,6 @@ func ReadFishNets(iomanager cc.IOManager, storeKey string, filePaths []string, f
 			go func(num int) error {
 				path := filePaths[num]
 				path = fmt.Sprintf("%v%v", fishnetdirectory, path)
-				//pathpart := strings.Replace(path, fmt.Sprintf("%v/", root), "", -1)
 				bytes, err := os.ReadFile(path)
 				if err != nil {
 					<-sem
@@ -187,33 +185,6 @@ func ReadFishNets(iomanager cc.IOManager, storeKey string, filePaths []string, f
 	return FishNetMap, nil
 }
 
-/*
-	func CreateDensityList(coordinate Coordinate, alpha float64, radius float64, count int, seed int64) CoordinateList {
-		sn := statistics.NormalDistribution{
-			Mean:              0,
-			StandardDeviation: 1,
-		}
-		divisor := sn.InvCDF(1 - alpha)
-		stdev := radius / divisor
-		xdist := statistics.NormalDistribution{
-			Mean:              coordinate.X,
-			StandardDeviation: stdev,
-		}
-		ydist := statistics.NormalDistribution{
-			Mean:              coordinate.Y,
-			StandardDeviation: stdev,
-		}
-		rng := rand.New(rand.NewSource(seed))
-		clist := make([]Coordinate, count)
-		for i := 0; i < count; i++ {
-
-			x := xdist.InvCDF(.05 + .9*rng.Float64())
-			y := ydist.InvCDF(.05 + .9*rng.Float64())
-			clist[i] = Coordinate{X: x, Y: y}
-		}
-		return CoordinateList{Coordinates: clist}
-	}
-*/
 func CreateDensityList(coordinate Coordinate, alpha float64, radius float64, count int, seed int64) CoordinateList {
 	sn := statistics.NormalDistribution{
 		Mean:              0,

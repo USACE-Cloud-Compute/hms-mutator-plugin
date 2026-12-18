@@ -55,7 +55,6 @@ func (c *Control) StartDateAndTime() (time.Time, error) {
 }
 func (c *Control) AddHoursToStart(timeWindowModifier int) (time.Time, error) {
 	fmt.Printf("adding %v hours to start\n", timeWindowModifier)
-	//fmt.Println(c)
 	//parse control start date and time.
 	//DD FULLMONTHNAME YYYY
 	//HH:MM hours in 24 hour clock
@@ -73,28 +72,7 @@ func (c *Control) AddHoursToStart(timeWindowModifier int) (time.Time, error) {
 	csdt = csdt.Add(hours)
 	c.StartTime = csdt.Format("15:04") //fmt.Sprintf("%v:%v",csdt.Hour(),csdt.Minute())
 	c.StartDate = csdt.Format("2 January 2006")
-	//fmt.Println(c)
 	return csdt, nil
-}
-func (c Control) ComputeOffset(gridStartDateTime string) int {
-	//parse input as DDMMMYYYY:HHMM //24 hour clocktime
-	//	Jan 2 15:04:05 2006 MST - reference
-	gsdt, err := time.Parse("02Jan2006:1504", gridStartDateTime)
-	if err != nil {
-		fmt.Println(err)
-	}
-	//parse control start date and time.
-	//DD FULLMONTHNAME YYYY
-	//HH:MM hours in 24 hour clock
-	fulltime := fmt.Sprint(c.StartDate, " ", c.StartTime)
-	csdt, err := time.Parse("2 January 2006 15:04", fulltime)
-	if err != nil {
-		fmt.Println(err)
-	}
-	//compute offset set negative for pushing grid startDateTime into the future set positive to bring grid set into the past
-	detailOffset := gsdt.Sub(csdt)
-	minOffset := detailOffset.Minutes()
-	return int(minOffset)
 }
 func (c Control) ToBytes() []byte {
 	controlstring := string(c.bytes)
@@ -114,17 +92,3 @@ func (c Control) ToBytes() []byte {
 }
 
 //find the start date and time and compare it to the start date and time of the grid. calculate an offset to input into the met file
-/*
-Control: 2014 Event
-     Last Modified Date: 13 April 2022
-     Last Modified Time: 19:37:31
-     Version:ResourceInfo
-     Time Zone ID: America/Chicago
-     Time Zone GMT Offset: -21600000
-     Start Date: 27 June 2014
-     Start Time: 24:00
-     End Date: 6 July 2014
-     End Time: 24:00
-     Time Interval: 60
-End:
-*/
