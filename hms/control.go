@@ -2,6 +2,7 @@ package hms
 
 import (
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 )
@@ -39,7 +40,6 @@ func ReadControl(controlRI []byte) (Control, error) {
 		fulltime := fmt.Sprint(control.StartDate, " 00:00")
 		csdt, err := time.Parse("2 January 2006 15:04", fulltime)
 		if err != nil {
-			fmt.Println(err)
 			return Control{}, err
 		}
 		csdt = csdt.Add(time.Hour * 24)
@@ -54,24 +54,23 @@ func (c *Control) StartDateAndTime() (time.Time, error) {
 	return time.Parse("2 January 2006 15:04", fulltime)
 }
 func (c *Control) AddHoursToStart(timeWindowModifier int) (time.Time, error) {
-	fmt.Printf("adding %v hours to start\n", timeWindowModifier)
 	//parse control start date and time.
 	//DD FULLMONTHNAME YYYY
 	//HH:MM hours in 24 hour clock
 	fulltime := fmt.Sprint(c.StartDate, " ", c.StartTime)
 	csdt, err := time.Parse("2 January 2006 15:04", fulltime)
 	if err != nil {
-		fmt.Println(err)
 		return time.Now(), err
 	}
 	hours, err := time.ParseDuration(fmt.Sprintf("%vh", timeWindowModifier))
 	if err != nil {
-		fmt.Println(err)
 		return time.Now(), err
 	}
 	csdt = csdt.Add(hours)
 	c.StartTime = csdt.Format("15:04") //fmt.Sprintf("%v:%v",csdt.Hour(),csdt.Minute())
 	c.StartDate = csdt.Format("2 January 2006")
+	slog.Info("added hours to control file start", "original_start", fulltime,
+		"hours_added", timeWindowModifier, "new_start", c.StartDate+" "+c.StartTime)
 	return csdt, nil
 }
 func (c Control) ToBytes() []byte {

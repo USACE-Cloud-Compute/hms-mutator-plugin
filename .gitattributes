@@ -2,8 +2,9 @@
 *.control -text whitespace=cr-at-eol,-blank-at-eof
 *.basin -text whitespace=cr-at-eol
 examples/.env-mnt text eol=lf
-# Preserve existing CRLF source lines while reviewing this file.
+# Preserve existing CRLF source lines while reviewing these files.
 /main.go whitespace=cr-at-eol
+/hms/control.go whitespace=cr-at-eol
 # Simulation input parsers split on CRLF. The CSV writer emits LF.
 examples/inputs/simulation/**/*.csv text eol=crlf
 testdata/golden/*.csv text eol=lf
