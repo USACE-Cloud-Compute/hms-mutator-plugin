@@ -227,7 +227,14 @@ HMS_TEST_IMAGE=hms-mutator-plugin:ci go test -mod=readonly -count=1 -shuffle=on 
 
 The image test only needs Go and Docker on the host. Both variants run isolated
 copies twice, check log filtering and exercise missing seeds and malformed JSON.
-`CC_LOGGING_LEVEL` defaults to INFO. The entry point logs JSON and exits with
-status 1 on reported action or initialization errors. Legacy routines can
-emit additional diagnostics. See [contributing](CONTRIBUTING.md) for manual
+`CC_LOGGING_LEVEL` defaults to INFO. The plugin writes one JSON record per
+line to stdout with `plugin`, `payload_id` and `event`. At INFO, fishnet
+generation and single-storm transposition log `storm_name`, `x` and `y`.
+Fishnet records include the EPSG code. Transposed coordinates use the
+transposition region's coordinate system. When basin selection adjusts the
+control file, INFO records `original_start`, `hours_added` and `new_start`
+using the HMS date and time format. Set DEBUG for
+per-storm placement counts and timings, or ERROR to suppress progress.
+Reported action and initialization failures produce a JSON error on stderr
+and exit status 1. See [contributing](CONTRIBUTING.md) for manual
 model preparation and [standards](standards.md) for outstanding checks.

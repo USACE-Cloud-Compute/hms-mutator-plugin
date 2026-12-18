@@ -3,6 +3,7 @@ package actions
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"math/rand"
 	"path"
@@ -90,7 +91,6 @@ func (sc StratifiedCompute) DetermineValidLocations(inputRoot cc.DataSource) (Va
 	root := path.Dir(inputRoot.Paths["default"])
 	//could be a go routine at this level
 	//loop through the storms in the grid file(in order for simplicity)
-	stormcenterbytes := make([]byte, 0)
 	for _, storm := range sc.GridFile.Events {
 		//determine the center of the storm.
 
@@ -103,7 +103,7 @@ func (sc StratifiedCompute) DetermineValidLocations(inputRoot cc.DataSource) (Va
 			return computeResult, err
 		}
 		stormCoord := utils.Coordinate{X: stormCenter.Y(0), Y: stormCenter.X(0)}
-		stormcenterbytes = append(stormcenterbytes, fmt.Sprintf("%v,%v,%v\n", storm.Name, stormCoord.X, stormCoord.Y)...)
+		slog.Info("storm center", "storm_name", storm.Name, "x", stormCoord.X, "y", stormCoord.Y, "epsg", 4326)
 		//determine the start date of the storm
 		startDate := strings.Split(storm.Name, " ")[1]
 		//create a vsis3 path to that tif
@@ -113,7 +113,6 @@ func (sc StratifiedCompute) DetermineValidLocations(inputRoot cc.DataSource) (Va
 		}
 		defer tr.Close()
 
-		//fmt.Println(time.Now())
 		//loop through each point in the candidate storm centers
 		for _, candidate := range candidateStormCenters.Coordinates {
 			locationInfo := LocationInfo{
@@ -151,7 +150,6 @@ func (sc StratifiedCompute) DetermineValidLocations(inputRoot cc.DataSource) (Va
 		} //next transposition location
 	} //next storm
 	computeResult.AllStormsAllLocations = allStormsAllLocations
-	fmt.Println(string(stormcenterbytes))
 	return computeResult, nil
 }
 
@@ -182,7 +180,6 @@ func (sc StratifiedCompute) DetermineValidLocationsQuickly(iomanager cc.IOManage
 	}
 	defer sap.Destroy()
 	if sap.Geometry().Type() != 3 {
-		fmt.Println(sap.Geometry().Type())
 		return computeResult, errors.New("watershed boundary geometry not a simple polygon")
 	}
 	sem := make(chan int, 7)
@@ -198,7 +195,6 @@ func (sc StratifiedCompute) DetermineValidLocationsQuickly(iomanager cc.IOManage
 		go func(num int) error {
 			start := time.Now()
 			storm := sc.GridFile.Events[num]
-			fmt.Printf("working on storm %v\n", storm.Name)
 			//create a validlocation coordinate list.
 			validLocations := utils.CoordinateList{Coordinates: make([]utils.Coordinate, 0)}
 			//determine the center of the storm.
@@ -210,6 +206,7 @@ func (sc StratifiedCompute) DetermineValidLocationsQuickly(iomanager cc.IOManage
 			}
 
 			stormCoord := utils.Coordinate{X: stormCenter.X(0), Y: stormCenter.Y(0)}
+			slog.Info("storm center", "storm_name", storm.Name, "x", stormCoord.X, "y", stormCoord.Y, "epsg", 5070)
 			//loop through each point in the candidate storm centers
 			for candidateIndex, candidate := range candidateStormCenters.Coordinates {
 				locationInfo := LocationInfo{
@@ -230,12 +227,10 @@ func (sc StratifiedCompute) DetermineValidLocationsQuickly(iomanager cc.IOManage
 						geometry := shiftableWatershedBoundary.Geometry(g)
 						//defer geometry.Destroy()
 						geometryPointCount := geometry.PointCount()
-						//fmt.Printf("x,y\n")
 						for i := 0; i < geometryPointCount; i++ {
 							px, py, pz := geometry.Point(i)
 							shiftedx := px - shift.X
 							shiftedy := py - shift.Y
-							//fmt.Printf("%v,%v\n", shiftedx, shiftedy)
 							shiftableWatershedBoundary.Geometry(g).SetPoint(i, shiftedx, shiftedy, pz) //does this work or does it insert?
 						}
 					}
@@ -251,7 +246,6 @@ func (sc StratifiedCompute) DetermineValidLocationsQuickly(iomanager cc.IOManage
 				allStormsAllLocations[num*candidateCount+candidateIndex] = locationInfo
 				//next cell center
 			} //next transposition location
-			fmt.Printf("found %v valid placements for storm %v\n", len(validLocations.Coordinates), storm.Name)
 			name := fmt.Sprintf("%v.csv", storm.Name)
 			outputDataSource.Paths["default"] = fmt.Sprintf("%v/%v", validlocationsroot, name)
 			err = utils.PutFile(validLocations.ToBytes(), iomanager, outputDataSource, "default")
@@ -260,7 +254,7 @@ func (sc StratifiedCompute) DetermineValidLocationsQuickly(iomanager cc.IOManage
 				return err
 			}
 			dur := time.Since(start)
-			fmt.Printf("%v took %v seconds\n", name, dur.Seconds())
+			slog.Debug("wrote storm placements", "storm_index", num, "valid_count", len(validLocations.Coordinates), "elapsed_seconds", dur.Seconds())
 			<-sem
 			return nil
 		}(i)
@@ -383,12 +377,9 @@ func regionFeature(layer gdal.Layer) (gdal.Feature, error) {
 }
 
 func generateUniformPointList(ds gdal.DataSource, spacing float64) (utils.CoordinateList, error) {
-	fmt.Printf("determining potential placements\n")
 	coordinates := utils.CoordinateList{Coordinates: make([]utils.Coordinate, 0)}
 	layer := ds.LayerByIndex(0)
 	ref := layer.SpatialReference()
-	//fmt.Println("features:")
-	//fmt.Println(layer.FeatureCount(true))
 	polygon, err := regionFeature(layer)
 	if err != nil {
 		return coordinates, err
@@ -416,7 +407,6 @@ func generateUniformPointList(ds gdal.DataSource, spacing float64) (utils.Coordi
 	currentYval := MaxY + (spacing / 2)
 	var currentXval float64
 	//generate a full row, incriment y and start the next row.
-	//fmt.Printf("x,y\n")
 	for y < ySteps { //iterate across all rows
 		x = 0
 		currentXval = MinX + (spacing / 2)
@@ -432,14 +422,13 @@ func generateUniformPointList(ds gdal.DataSource, spacing float64) (utils.Coordi
 			location.Destroy()
 			if inside {
 				//record the location.
-				//fmt.Printf("%v,%v\n", location.X(0), location.Y(0))
 				coordinates.Coordinates = append(coordinates.Coordinates, utils.Coordinate{X: currentXval, Y: currentYval})
 			}
 		}
 		y++ //step to next row
 		currentYval -= spacing
 	}
-	fmt.Printf("determined %v potential placements\n", len(coordinates.Coordinates))
+	slog.Info("generated potential placements", "count", len(coordinates.Coordinates))
 	return coordinates, err
 }
 

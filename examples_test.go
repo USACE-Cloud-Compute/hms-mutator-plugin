@@ -76,6 +76,9 @@ func TestSpatialExamples(t *testing.T) {
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			var extra []exampleCase
+			if tc.id == "valid_stratified_locations" {
+				extra = []exampleCase{{"debug", ""}, {"filtered", ""}}
+			}
 			if tc.id == "stratified_locations" {
 				extra = []exampleCase{
 					{"missing-region", "TranspositionRegion"},
@@ -259,6 +262,8 @@ func runExample(t *testing.T, binary, id string, expected map[string]string, ext
 			level := "INFO"
 			if tc.name == "filtered" {
 				level = "ERROR"
+			} else if tc.name == "debug" {
+				level = "DEBUG"
 			}
 			var cmd *exec.Cmd
 			if image != "" {
@@ -273,8 +278,11 @@ func runExample(t *testing.T, binary, id string, expected map[string]string, ext
 				cmd = exec.CommandContext(ctx, binary)
 				cmd.Env = append(os.Environ(), "CC_STORE_TYPE=FS", "CC_FSB_ROOT_PATH="+root, "CC_PAYLOAD_ID="+id, "TZ=UTC", "CC_EVENT_IDENTIFIER=1", "CC_LOGGING_LEVEL="+level)
 			}
-			logs, err := cmd.CombinedOutput()
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			logs, err := cmd.Output()
 			if tc.failure != "" {
+				logs = append(logs, stderr.Bytes()...)
 				if files, readErr := os.ReadDir(output); readErr != nil || len(files) != 0 {
 					t.Fatalf("expected empty output, got %v (%v)", files, readErr)
 				}
@@ -283,9 +291,10 @@ func runExample(t *testing.T, binary, id string, expected map[string]string, ext
 				}
 				return
 			}
-			if err != nil || bytes.Contains(logs, []byte("complete 100 percent")) != (level == "INFO") {
-				t.Fatalf("run failed: %v\n%s", err, logs)
+			if err != nil {
+				t.Fatalf("run failed: %v\n%s\n%s", err, logs, stderr.Bytes())
 			}
+			checkExampleLogs(t, logs, id, level)
 			if id == "valid_stratified_locations" {
 				summary := readExample(t, filepath.Join(output, "valid", "AllStormsAllLocations.csv"))
 				if !bytes.Contains(summary, []byte("ST1_demo,")) {
@@ -313,4 +322,66 @@ func readExample(t *testing.T, path string) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+func checkExampleLogs(t *testing.T, logs []byte, id, level string) {
+	t.Helper()
+	if level == "ERROR" {
+		if len(logs) != 0 {
+			t.Fatalf("unexpected stdout at ERROR: %s", logs)
+		}
+		return
+	}
+	var complete, placements, center, adjusted bool
+	for line := range bytes.Lines(logs) {
+		var record struct {
+			Plugin, Event, Level, Msg string
+			PayloadID                 string `json:"payload_id"`
+			ValidCount                *int   `json:"valid_count"`
+			StormName                 string `json:"storm_name"`
+			X, Y                      *float64
+			OriginalStart             string `json:"original_start"`
+			HoursAdded                int    `json:"hours_added"`
+			NewStart                  string `json:"new_start"`
+		}
+		if err := json.Unmarshal(line, &record); err != nil {
+			t.Fatalf("invalid JSON log: %v: %s", err, line)
+		}
+		if record.Plugin != "hms-mutator" || record.Event != "1" || record.PayloadID != id {
+			t.Fatalf("missing execution context: %s", line)
+		}
+		if record.Level == "DEBUG" && level != "DEBUG" {
+			t.Fatalf("unexpected debug record: %s", line)
+		}
+		switch record.Msg {
+		case "added hours to control file start":
+			if record.Level != "INFO" || record.OriginalStart != "31 December 2020 22:00" ||
+				record.HoursAdded != 3 || record.NewStart != "1 January 2021 01:00" {
+				t.Fatalf("invalid control start adjustment: %s", line)
+			}
+			adjusted = true
+		case "storm center", "transposed storm":
+			if record.Level != "INFO" || record.StormName != "ST1_demo" || record.X == nil || record.Y == nil {
+				t.Fatalf("invalid storm center: %s", line)
+			}
+			if record.Msg == "transposed storm" {
+				center = fmt.Sprintf("%f,%f", *record.X, *record.Y) == "-476.149763,97.720819"
+			} else {
+				center = *record.X == 0 && *record.Y == 0
+			}
+		case "complete 100 percent":
+			complete = true
+		case "wrote storm placements":
+			placements = record.Level == "DEBUG" && record.ValidCount != nil
+		}
+	}
+	if id == "select_random_basin" && !adjusted {
+		t.Fatalf("missing control start adjustment: %s", logs)
+	}
+	if (id == "valid_stratified_locations" || id == "single_stochastic_transposition") && !center {
+		t.Fatalf("missing expected storm center: %s", logs)
+	}
+	if !complete || (level == "DEBUG" && !placements) {
+		t.Fatalf("missing expected %s records: %s", level, logs)
+	}
 }

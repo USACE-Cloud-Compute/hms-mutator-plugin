@@ -2,6 +2,7 @@ package transposition
 
 import (
 	"fmt"
+	"log/slog"
 	"math/rand"
 
 	"github.com/usace-cloud-compute/hms-mutator/hms"
@@ -58,7 +59,7 @@ func (s *TranspositionSimulation) Compute(eventSeed int64, realizationSeed int64
 		return s.metModel, ge, te, err
 	}
 
-	fmt.Printf("%v,%f,%f\n", ge.Name, x, y)
+	slog.Info("transposed storm", "storm_name", ge.Name, "x", x, "y", y)
 	//update met storm name
 	err = s.metModel.UpdateStormName(ge.Name)
 	if err != nil {

@@ -34,6 +34,8 @@
 
 ### Fixed
 
+- Log storm names, center coordinates and control start adjustments at INFO. Include the original start, hours added and new start. Honor `CC_LOGGING_LEVEL` for action progress.
+
 - Use the refresh event's own seed when sampling a bootstrap storm pool.
   This changes bootstrap results and prevents a final-event refresh from
   reading past the seed array. Best-estimate and jackknife draws are unchanged.

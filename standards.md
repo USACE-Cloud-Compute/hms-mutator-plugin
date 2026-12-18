@@ -8,7 +8,7 @@ at `cc50e8b`. No adopted revision was found in this clone.
 | --- | --- |
 | STD-DOC-001, 002, 007 | README covers the seven dispatch cases. All seven actions have synthetic filesystem examples. |
 | STD-WIRE-001 to 005 | The draft requires all four payload collections. SDK 7fa12ab571fd accepts omitted slices. The draft action schema requires name and allows type to be omitted. This dispatcher needs type, while SDK RunActions uses name. The example supplies both. |
-| STD-PLG-020 to 024 | Structured entry point and nonzero exits. Legacy action prints and SDK fatal attribute getters still need review. |
+| STD-PLG-020 to 024 | Plugin progress uses JSON with execution context. Example tests check stdout and level filtering. SDK fatal attribute getters still need review. |
 | STD-PLG-030 to 036 | Multi-stage Ubuntu build, UID/GID 65532 and offline examples. Verify published OCI labels, job permissions, network requirements and representative resource use before rollout. |
 | STD-TST-001 to 006 | All five packages use synthetic inputs. HMS tests check exact grid, meteorology, uncertainty and control bytes. See [baseline notes](testdata/README.md) for density tolerances. Changed-line coverage remains unverified. |
 
